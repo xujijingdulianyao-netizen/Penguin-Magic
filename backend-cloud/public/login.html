@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FlowCanvas - 登录</title>
+    <link rel="stylesheet" href="/admin/css/style.css">
+    <style>
+        .login-container {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+        }
+
+        .login-card {
+            background: white;
+            border-radius: 16px;
+            padding: 48px;
+            width: 100%;
+            max-width: 420px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+        }
+
+        .login-logo {
+            text-align: center;
+            margin-bottom: 32px;
+        }
+
+        .login-logo h1 {
+            font-size: 28px;
+            font-weight: 700;
+            color: #1a1a2e;
+            margin: 0;
+        }
+
+        .login-logo p {
+            color: #6b7280;
+            margin-top: 8px;
+            font-size: 14px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            color: #374151;
+            font-size: 14px;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 12px 16px;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            font-size: 15px;
+            transition: all 0.2s;
+            box-sizing: border-box;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+
+        .btn-primary {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .divider {
+            display: flex;
+            align-items: center;
+            margin: 24px 0;
+            color: #9ca3af;
+            font-size: 13px;
+        }
+
+        .divider::before,
+        .divider::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: #e5e7eb;
+        }
+
+        .divider span {
+            padding: 0 16px;
+        }
+
+        .register-link {
+            text-align: center;
+            color: #6b7280;
+            font-size: 14px;
+        }
+
+        .register-link a {
+            color: #3b82f6;
+            text-decoration: none;
+            font-weight: 500;
+        }
+
+        .register-link a:hover {
+            text-decoration: underline;
+        }
+
+        .error-message {
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+            color: #dc2626;
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-size: 14px;
+            display: none;
+        }
+
+        .success-message {
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            color: #16a34a;
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-size: 14px;
+            display: none;
+        }
+
+        .loading-spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid #ffffff;
+            border-radius: 50%;
+            border-top-color: transparent;
+            animation: spin 0.8s linear infinite;
+            margin-right: 8px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .quota-info {
+            background: #f0f9ff;
+            border: 1px solid #bae6fd;
+            border-radius: 8px;
+            padding: 16px;
+            margin-top: 24px;
+            font-size: 13px;
+            color: #0369a1;
+        }
+
+        .quota-info h4 {
+            margin: 0 0 8px 0;
+            font-size: 14px;
+            color: #0c4a6e;
+        }
+
+        .quota-info ul {
+            margin: 0;
+            padding-left: 20px;
+        }
+
+        .quota-info li {
+            margin-bottom: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div class="login-container">
+        <div class="login-card">
+            <div class="login-logo">
+                <h1>FlowCanvas</h1>
+                <p>AI 创意生成平台</p>
+            </div>
+
+            <div id="error-message" class="error-message"></div>
+            <div id="success-message" class="success-message"></div>
+
+            <!-- 登录表单 -->
+            <form id="login-form">
+                <div class="form-group">
+                    <label for="username">用户名</label>
+                    <input type="text" id="username" name="username" placeholder="请输入用户名" required>
+                </div>
+                <div class="form-group">
+                    <label for="password">密码</label>
+                    <input type="password" id="password" name="password" placeholder="请输入密码" required>
+                </div>
+                <button type="submit" class="btn-primary" id="login-btn">
+                    <span class="btn-text">登 录</span>
+                </button>
+            </form>
+
+            <div class="divider"><span>或</span></div>
+
+            <div class="register-link">
+                还没有账号？<a href="#" id="show-register">立即注册</a>
+            </div>
+
+            <!-- 注册表单 -->
+            <form id="register-form" style="display: none;">
+                <div class="form-group">
+                    <label for="reg-username">用户名</label>
+                    <input type="text" id="reg-username" name="username" placeholder="3-20个字符" required>
+                </div>
+                <div class="form-group">
+                    <label for="reg-email">邮箱（可选）</label>
+                    <input type="email" id="reg-email" name="email" placeholder="请输入邮箱">
+                </div>
+                <div class="form-group">
+                    <label for="reg-password">密码</label>
+                    <input type="password" id="reg-password" name="password" placeholder="至少6个字符" required>
+                </div>
+                <div class="form-group">
+                    <label for="reg-password-confirm">确认密码</label>
+                    <input type="password" id="reg-password-confirm" name="passwordConfirm" placeholder="请再次输入密码" required>
+                </div>
+                <button type="submit" class="btn-primary" id="register-btn">
+                    <span class="btn-text">注 册</span>
+                </button>
+            </form>
+
+            <div class="register-link" id="login-link" style="display: none;">
+                已有账号？<a href="#" id="show-login">立即登录</a>
+            </div>
+
+            <div class="quota-info">
+                <h4>🎁 新用户福利</h4>
+                <ul>
+                    <li>注册即送 <strong>100 金币</strong></li>
+                    <li>每日免费 <strong>50 次</strong> 生成额度</li>
+                    <li>金币可用于额外生成次数</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = '/api';
+
+        // 显示错误消息
+        function showError(message) {
+            const el = document.getElementById('error-message');
+            el.textContent = message;
+            el.style.display = 'block';
+            setTimeout(() => el.style.display = 'none', 5000);
+        }
+
+        // 显示成功消息
+        function showSuccess(message) {
+            const el = document.getElementById('success-message');
+            el.textContent = message;
+            el.style.display = 'block';
+            setTimeout(() => el.style.display = 'none', 5000);
+        }
+
+        // 设置按钮加载状态
+        function setLoading(btnId, loading) {
+            const btn = document.getElementById(btnId);
+            const btnText = btn.querySelector('.btn-text');
+            if (loading) {
+                btn.disabled = true;
+                btnText.innerHTML = '<span class="loading-spinner"></span>加载中...';
+            } else {
+                btn.disabled = false;
+                btnText.textContent = btnId === 'login-btn' ? '登 录' : '注 册';
+            }
+        }
+
+        // 切换登录/注册表单
+        document.getElementById('show-register').addEventListener('click', (e) => {
+            e.preventDefault();
+            document.getElementById('login-form').style.display = 'none';
+            document.getElementById('register-form').style.display = 'block';
+            document.getElementById('login-link').style.display = 'block';
+            document.querySelector('.divider').style.display = 'none';
+            document.querySelector('.quota-info').style.display = 'none';
+            document.querySelector('.register-link:not(#login-link)').style.display = 'none';
+        });
+
+        document.getElementById('show-login').addEventListener('click', (e) => {
+            e.preventDefault();
+            document.getElementById('login-form').style.display = 'block';
+            document.getElementById('register-form').style.display = 'none';
+            document.getElementById('login-link').style.display = 'none';
+            document.querySelector('.divider').style.display = 'flex';
+            document.querySelector('.quota-info').style.display = 'block';
+            document.querySelector('.register-link:not(#login-link)').style.display = 'block';
+        });
+
+        // 登录表单提交
+        document.getElementById('login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+
+            setLoading('login-btn', true);
+
+            try {
+                const response = await fetch(`${API_BASE}/auth/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password }),
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    // 保存 token
+                    localStorage.setItem('cloud_auth_token', data.data.token);
+                    localStorage.setItem('cloud_user_info', JSON.stringify(data.data.user));
+                    localStorage.setItem('cloud_server_url', window.location.origin);
+
+                    showSuccess('登录成功！正在跳转...');
+
+                    setTimeout(() => {
+                        window.location.href = '/admin';
+                    }, 1000);
+                } else {
+                    showError(data.message || '登录失败');
+                }
+            } catch (error) {
+                showError('网络错误，请重试');
+            } finally {
+                setLoading('login-btn', false);
+            }
+        });
+
+        // 注册表单提交
+        document.getElementById('register-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const username = document.getElementById('reg-username').value;
+            const email = document.getElementById('reg-email').value;
+            const password = document.getElementById('reg-password').value;
+            const passwordConfirm = document.getElementById('reg-password-confirm').value;
+
+            if (password !== passwordConfirm) {
+                showError('两次输入的密码不一致');
+                return;
+            }
+
+            setLoading('register-btn', true);
+
+            try {
+                const response = await fetch(`${API_BASE}/auth/register`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, email, password }),
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    // 保存 token
+                    localStorage.setItem('cloud_auth_token', data.data.token);
+                    localStorage.setItem('cloud_user_info', JSON.stringify(data.data.user));
+                    localStorage.setItem('cloud_server_url', window.location.origin);
+
+                    showSuccess('注册成功！正在跳转...');
+
+                    setTimeout(() => {
+                        window.location.href = '/admin';
+                    }, 1000);
+                } else {
+                    showError(data.message || '注册失败');
+                }
+            } catch (error) {
+                showError('网络错误，请重试');
+            } finally {
+                setLoading('register-btn', false);
+            }
+        });
+
+        // 如果已登录，直接跳转到管理页面
+        if (localStorage.getItem('cloud_auth_token')) {
+            window.location.href = '/admin';
+        }
+    </script>
+</body>
+</html>

@@ -370,24 +370,16 @@ export const AddCreativeIdeaModal: React.FC<AddCreativeIdeaModalProps> = ({ isOp
       )}
       
       <div 
-        className="rounded-2xl shadow-2xl w-full max-w-6xl border flex flex-col animate-fade-in h-[90vh] overflow-hidden"
-        style={{
-          background: theme.colors.bgPanel,
-          borderColor: theme.colors.border
-        }}
+        className="tapnow-card tapnow-card-outline rounded-2xl shadow-2xl w-full max-w-6xl flex flex-col animate-fade-in h-[90vh] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
         onMouseDown={(e) => e.stopPropagation()}
       >
         {/* 标题栏 */}
-        <div className="flex items-center justify-between px-6 py-4 border-b flex-shrink-0" style={{ borderColor: theme.colors.border }}>
-          <h2 className="text-lg font-bold" style={{ color: theme.colors.textPrimary }}>{modalTitle}</h2>
+        <div className="flex items-center justify-between px-6 py-4 border-b flex-shrink-0">
+          <h2 className="tapnow-heading-1">{modalTitle}</h2>
           <button 
             onClick={onClose}
-            className="w-8 h-8 rounded-lg flex items-center justify-center transition-all"
-            style={{ 
-              background: isLight ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.05)',
-              color: theme.colors.textMuted
-            }}
+            className="tapnow-btn-icon tapnow-btn-icon-sm"
           >
             <XCircleIcon className="w-5 h-5" />
           </button>
@@ -399,7 +391,7 @@ export const AddCreativeIdeaModal: React.FC<AddCreativeIdeaModalProps> = ({ isOp
           <div className="w-72 flex-shrink-0 border-r p-4 space-y-3 overflow-y-auto custom-scrollbar" style={{ borderColor: theme.colors.border }}>
             {/* 效果图 */}
             <div>
-              <label className="text-[10px] font-medium mb-1.5 block" style={{ color: theme.colors.textMuted }}>效果图 *</label>
+              <label className="tapnow-label mb-1.5 block">效果图 *</label>
               <input type="file" id="idea-image-upload" accept="image/*" className="hidden" onChange={handleFileChange} />
               {previewUrl ? (
                 <div className="relative w-full aspect-[3/2] rounded-lg overflow-hidden" style={{ background: theme.colors.bgTertiary }}>
@@ -420,37 +412,25 @@ export const AddCreativeIdeaModal: React.FC<AddCreativeIdeaModalProps> = ({ isOp
             
             {/* 标题 */}
             <div>
-              <label className="text-[10px] font-medium mb-1 block" style={{ color: theme.colors.textMuted }}>标题 *</label>
+              <label className="tapnow-label mb-1 block">标题 *</label>
               <input
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="w-full px-2.5 py-1.5 border rounded-lg text-xs focus:border-blue-500 outline-none transition-all"
-                style={{ 
-                  background: isLight ? 'rgba(248,250,252,0.95)' : 'rgba(31,41,55,0.8)',
-                  borderColor: theme.colors.border,
-                  color: theme.colors.textPrimary
-                }}
+                className="w-full px-2.5 py-1.5 tapnow-input tapnow-input-sm border rounded-lg text-xs focus:border-blue-500 outline-none transition-all"
                 placeholder="创意标题"
               />
             </div>
             
             {/* 分类 */}
             <div>
-              <label className="text-[10px] font-medium mb-1 block" style={{ color: theme.colors.textMuted }}>分类</label>
+              <label className="tapnow-label mb-1 block">分类</label>
               <div className="grid grid-cols-3 gap-1">
                 {CREATIVE_CATEGORIES.map(cat => (
                   <button
                     key={cat.key}
                     onClick={() => setCategory(category === cat.key ? '' : cat.key)}
-                    className={`px-2 py-1.5 text-[10px] font-medium rounded-lg transition-all flex items-center justify-center gap-1`}
-                    style={category === cat.key ? {
-                      backgroundColor: '#3b82f6',
-                      color: 'white'
-                    } : {
-                      background: isLight ? 'rgba(0,0,0,0.04)' : 'rgba(255,255,255,0.05)',
-                      color: theme.colors.textSecondary
-                    }}
+                    className={`px-2 py-1.5 text-[10px] font-medium rounded-lg transition-all flex items-center justify-center gap-1 ${category === cat.key ? 'tapnow-btn tapnow-btn-sm tapnow-btn-primary' : 'tapnow-btn tapnow-btn-sm tapnow-btn-outline'}`}
                   >
                     <span>{cat.icon}</span>
                     <span>{cat.label}</span>
@@ -461,19 +441,14 @@ export const AddCreativeIdeaModal: React.FC<AddCreativeIdeaModalProps> = ({ isOp
             
             {/* 作者 */}
             <div>
-              <label className="text-[10px] font-medium mb-1 block" style={{ color: theme.colors.textMuted }}>作者</label>
+              <label className="tapnow-label mb-1 block">作者</label>
               <div className="relative">
-                <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs" style={{ color: theme.colors.textMuted }}>@</span>
+                <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs tapnow-text-muted">@</span>
                 <input
                   type="text"
                   value={author}
                   onChange={(e) => setAuthor(e.target.value)}
-                  className="w-full pl-6 pr-2.5 py-1.5 border rounded-lg text-xs focus:border-blue-500 outline-none transition-all"
-                  style={{ 
-                    background: isLight ? 'rgba(248,250,252,0.95)' : 'rgba(31,41,55,0.8)',
-                    borderColor: theme.colors.border,
-                    color: theme.colors.textPrimary
-                  }}
+                  className="w-full pl-6 pr-2.5 py-1.5 tapnow-input tapnow-input-sm border rounded-lg text-xs focus:border-blue-500 outline-none transition-all"
                   placeholder="作者名称"
                 />
               </div>
@@ -481,20 +456,19 @@ export const AddCreativeIdeaModal: React.FC<AddCreativeIdeaModalProps> = ({ isOp
             
             {/* 创意模式 */}
             <div>
-              <label className="text-[10px] font-medium mb-1.5 block" style={{ color: theme.colors.textMuted }}>模式</label>
+              <label className="tapnow-label mb-1.5 block">模式</label>
               <div className="grid grid-cols-3 gap-1">
                 {(['standard', 'bp'] as const).map(type => (
                   <button 
                     key={type} 
                     onClick={() => setIdeaType(type)} 
-                    className="px-2 py-1.5 text-[10px] font-medium rounded-lg transition-all"
-                    style={ideaType === type ? {
-                      backgroundColor: type === 'bp' ? '#eed16d' : '#3b82f6',
-                      color: type === 'bp' ? '#1a1a2e' : 'white'
-                    } : {
-                      background: isLight ? 'rgba(0,0,0,0.04)' : 'rgba(255,255,255,0.05)',
-                      color: theme.colors.textSecondary
-                    }}
+                    className={`px-2 py-1.5 text-[10px] font-medium rounded-lg transition-all ${
+                      ideaType === type 
+                        ? type === 'bp' 
+                          ? 'tapnow-btn tapnow-btn-sm tapnow-btn-warning' 
+                          : 'tapnow-btn tapnow-btn-sm tapnow-btn-primary' 
+                        : 'tapnow-btn tapnow-btn-sm tapnow-btn-outline'
+                    }`}
                   >
                     {type === 'standard' && 'Standard'}
                     {type === 'bp' && 'BP'}
@@ -506,17 +480,11 @@ export const AddCreativeIdeaModal: React.FC<AddCreativeIdeaModalProps> = ({ isOp
             {/* 宽高比和分辨率 */}
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="text-[10px] font-medium mb-1 block" style={{ color: theme.colors.textMuted }}>宽高比</label>
+                <label className="tapnow-label mb-1 block">宽高比</label>
                 <select
                   value={suggestedAspectRatio}
                   onChange={(e) => setSuggestedAspectRatio(e.target.value as AspectRatioType | '')}
-                  className="w-full px-3 py-2.5 border rounded-lg text-sm focus:border-blue-500 outline-none"
-                  style={{ 
-                    background: isLight ? 'rgba(248,250,252,0.95)' : 'rgba(31,41,55,0.95)',
-                    borderColor: theme.colors.border,
-                    color: theme.colors.textPrimary,
-                    colorScheme: isLight ? 'light' : 'dark',
-                  }}
+                  className="w-full px-3 py-2.5 tapnow-input tapnow-input-sm border rounded-lg text-sm focus:border-blue-500 outline-none"
                 >
                   <option value="">-</option>
                   <option value="Auto">Auto</option>
@@ -528,17 +496,11 @@ export const AddCreativeIdeaModal: React.FC<AddCreativeIdeaModalProps> = ({ isOp
                 </select>
               </div>
               <div>
-                <label className="text-[10px] font-medium mb-1 block" style={{ color: theme.colors.textMuted }}>分辨率</label>
+                <label className="tapnow-label mb-1 block">分辨率</label>
                 <select
                   value={suggestedResolution}
                   onChange={(e) => setSuggestedResolution(e.target.value as ImageSizeType | '')}
-                  className="w-full px-3 py-2.5 border rounded-lg text-sm focus:border-blue-500 outline-none"
-                  style={{ 
-                    background: isLight ? 'rgba(248,250,252,0.95)' : 'rgba(31,41,55,0.95)',
-                    borderColor: theme.colors.border,
-                    color: theme.colors.textPrimary,
-                    colorScheme: isLight ? 'light' : 'dark',
-                  }}
+                  className="w-full px-3 py-2.5 tapnow-input tapnow-input-sm border rounded-lg text-sm focus:border-blue-500 outline-none"
                 >
                   <option value="">-</option>
                   <option value="1K">1K</option>
@@ -550,7 +512,7 @@ export const AddCreativeIdeaModal: React.FC<AddCreativeIdeaModalProps> = ({ isOp
             
             {/* 鹅卵石扣除 */}
             <div>
-              <label className="text-[10px] font-medium mb-1 block flex items-center gap-1" style={{ color: theme.colors.textMuted }}>
+              <label className="tapnow-label mb-1 block flex items-center gap-1">
                 <span>🪨</span> 扣除鹅卵石
               </label>
               <input
@@ -558,8 +520,7 @@ export const AddCreativeIdeaModal: React.FC<AddCreativeIdeaModalProps> = ({ isOp
                 min="0"
                 value={cost}
                 onChange={(e) => setCost(Math.max(0, parseInt(e.target.value) || 0))}
-                className="w-full px-2.5 py-1.5 border border-blue-700/50 rounded-lg text-xs text-blue-400 font-bold focus:border-blue-500 outline-none"
-                style={{ background: isLight ? 'rgba(254,252,232,0.5)' : 'rgba(31,41,55,0.8)' }}
+                className="w-full px-2.5 py-1.5 tapnow-input tapnow-input-sm border border-blue-700/50 rounded-lg text-xs text-blue-400 font-bold focus:border-blue-500 outline-none"
                 placeholder="0"
               />
             </div>
@@ -803,24 +764,20 @@ export const AddCreativeIdeaModal: React.FC<AddCreativeIdeaModalProps> = ({ isOp
         </div>
         
         {/* 底部操作栏 */}
-        <div className="px-6 py-4 border-t flex items-center justify-between flex-shrink-0" style={{ borderColor: theme.colors.border }}>
+        <div className="px-6 py-4 border-t flex items-center justify-between flex-shrink-0">
           <div>
-            {error && <p className="text-sm text-gray-400">{error}</p>}
+            {error && <p className="tapnow-text-sm tapnow-text-muted">{error}</p>}
           </div>
           <div className="flex gap-3">
             <button 
               onClick={onClose} 
-              className="px-5 py-2 text-sm font-medium rounded-lg transition-all"
-              style={{ 
-                background: isLight ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.1)',
-                color: theme.colors.textSecondary
-              }}
+              className="px-5 py-2 text-sm font-medium tapnow-btn tapnow-btn-sm tapnow-btn-outline rounded-lg transition-all"
             >
               取消
             </button>
             <button 
               onClick={handleSave} 
-              className="px-6 py-2 bg-blue-500 hover:bg-blue-400 text-white text-sm font-medium rounded-lg shadow-lg shadow-blue-500/25 transition-all"
+              className="px-6 py-2 tapnow-btn tapnow-btn-sm tapnow-btn-primary text-white text-sm font-medium rounded-lg shadow-lg shadow-blue-500/25 transition-all"
             >
               保存创意
             </button>

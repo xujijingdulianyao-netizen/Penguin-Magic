@@ -1,0 +1,28 @@
+FlowCanvas License Agreement
+
+Copyright (c) 2026 FlowCanvas Team. All rights reserved.
+
+This software is provided for use by authorized users only.
+
+TERMS AND CONDITIONS:
+
+1. GRANT OF LICENSE
+   This license grants you the right to install and use this software
+   on your computer system.
+
+2. RESTRICTIONS
+   You may not:
+   - Reverse engineer, decompile, or disassemble the software
+   - Rent, lease, or sublicense the software
+   - Remove any proprietary notices or labels
+
+3. DISCLAIMER OF WARRANTY
+   This software is provided "as is" without warranty of any kind.
+
+4. LIMITATION OF LIABILITY
+   In no event shall the authors be liable for any damages arising
+   from the use of this software.
+
+By installing this software, you agree to these terms and conditions.
+
+For support and inquiries, please contact the FlowCanvas Team.

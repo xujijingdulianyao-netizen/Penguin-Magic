@@ -1,8 +1,27 @@
 // API 基础配置和请求封装
-// 本地版本 - 连接到 Node.js 后端
+// 支持配置远程后端服务器地址
 
-// 本地后端API地址
-const API_BASE = '/api';
+// 从环境变量或配置文件获取后端地址
+const getApiBase = (): string => {
+  // 优先从 localStorage 读取（员工可配置）
+  if (typeof window !== 'undefined') {
+    const customBaseUrl = localStorage.getItem('flowcanvas_api_base_url');
+    if (customBaseUrl) {
+      return customBaseUrl;
+    }
+  }
+  
+  // 从环境变量读取（打包时配置）
+  if (import.meta.env.VITE_API_BASE_URL) {
+    return import.meta.env.VITE_API_BASE_URL;
+  }
+  
+  // 默认使用相对路径（同域部署）
+  return '/api';
+};
+
+// 后端API基础地址
+const API_BASE = getApiBase();
 
 /**
  * 统一 API 响应类型

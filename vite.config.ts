@@ -16,20 +16,20 @@ export default defineConfig(({ mode }) => {
         proxy: {
           // 本地 Node.js 后端代理
           '/api': {
-            target: 'http://localhost:8765',
+            target: 'http://localhost:3000',
             changeOrigin: true,
           },
           // 本地文件服务
           '/files': {
-            target: 'http://localhost:8765',
+            target: 'http://localhost:3000',
             changeOrigin: true,
           },
           '/input': {
-            target: 'http://localhost:8765',
+            target: 'http://localhost:3000',
             changeOrigin: true,
           },
           '/output': {
-            target: 'http://localhost:8765',
+            target: 'http://localhost:3000',
             changeOrigin: true,
           },
         },

@@ -1,9 +1,9 @@
 {
-  "name": "penguin-magic",
+  "name": "flowcanvas",
   "private": true,
   "version": "1.6.0",
-  "description": "企鹅工坊 - AI 图像创意管理应用",
-  "author": "PenguinCreative",
+  "description": "FlowCanvas - AI 图像创意管理应用",
+  "author": "FlowCanvas Team",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
@@ -50,22 +50,22 @@
     "wait-on": "^9.0.3"
   },
   "build": {
-    "appId": "com.penguin.magic",
-    "productName": "PenguinMagic",
+    "appId": "com.flowcanvas.app",
+    "productName": "FlowCanvas",
     "afterPack": "./scripts/afterPack.cjs",
     "publish": {
       "provider": "generic",
-      "url": "http://updates.pebbling.cn/"
+      "url": "http://updates.flowcanvas.cn/"
     },
     "directories": {
-      "output": "release"
+      "output": "release-new"
     },
     "files": [
       "dist/**/*",
       "electron/**/*",
-      "backend-nodejs/src/**/*",
-      "backend-nodejs/data/**/*",
-      "backend-nodejs/package.json",
+      "backend-cloud/src/**/*",
+      "backend-cloud/prisma/**/*",
+      "backend-cloud/package.json",
       "package.json"
     ],
     "extraResources": [
@@ -78,15 +78,22 @@
         "to": "icon.ico"
       },
       {
-        "from": "backend-nodejs/node_modules",
-        "to": "app.asar.unpacked/backend-nodejs/node_modules",
+        "from": "backend-cloud/node_modules",
+        "to": "app.asar.unpacked/backend-cloud/node_modules",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "backend-cloud/prisma",
+        "to": "app.asar.unpacked/backend-cloud/prisma",
         "filter": [
           "**/*"
         ]
       }
     ],
     "asarUnpack": [
-      "backend-nodejs/**/*",
+      "backend-cloud/**/*",
       "dist/**/*"
     ],
     "win": {
@@ -104,10 +111,12 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
+      "shortcutName": "FlowCanvas",
       "installerIcon": "resources/icon.ico",
-      "uninstallerIcon": "resources/icon.ico",
-      "installerHeaderIcon": "resources/icon.ico",
-      "installerSidebar": "resources/installerSidebar.bmp"
+      "uninstallerIcon": "resources/icon.ico"
+    },
+    "portable": {
+      "artifactName": "${productName}-${version}-portable.${ext}"
     },
     "mac": {
       "target": [
@@ -116,15 +125,34 @@
       ],
       "icon": "resources/icon.icns",
       "category": "public.app-category.graphics-design",
-      "identity": null
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist"
+    },
+    "dmg": {
+      "sign": false,
+      "contents": [
+        {
+          "x": 130,
+          "y": 220
+        },
+        {
+          "x": 410,
+          "y": 220,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ]
     },
     "linux": {
       "target": [
         "AppImage",
         "deb"
       ],
-      "icon": "resources/icon.ico",
-      "category": "Graphics"
+      "icon": "resources/icon.png",
+      "category": "Graphics",
+      "maintainer": "FlowCanvas Team"
     }
   }
 }

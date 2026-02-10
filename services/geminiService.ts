@@ -8,6 +8,17 @@ let ai: GoogleGenAI | null = null;
 // 贞贞API配置存储
 let thirdPartyConfig: ThirdPartyApiConfig | null = null;
 
+// 云端模式配置
+let cloudModeConfig: { enabled: boolean; baseUrl: string; token: string } | null = null;
+
+export const setCloudModeConfig = (config: { enabled: boolean; baseUrl: string; token: string } | null) => {
+  cloudModeConfig = config;
+};
+
+export const isCloudMode = (): boolean => {
+  return cloudModeConfig?.enabled === true;
+};
+
 export const setThirdPartyConfig = (config: ThirdPartyApiConfig | null) => {
   thirdPartyConfig = config;
 };
@@ -188,11 +199,13 @@ export const editImageWithThirdPartyApi = async (
     }
   }
 
-  // 直接调用贞贞API
-  const url = `${thirdPartyConfig.baseUrl.replace(/\/$/, '')}/v1/images/generations`;
+  // 1. 提交异步任务
+  const submitUrl = `${thirdPartyConfig.baseUrl.replace(/\/$/, '')}/v1/images/generations?async=true`;
   
-  const response = await withRetry(async () => {
-    const res = await fetch(url, {
+  console.log('[贞贞API] 提交异步图片生成任务...');
+  
+  const submitResponse = await withRetry(async () => {
+    const res = await fetch(submitUrl, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -206,30 +219,75 @@ export const editImageWithThirdPartyApi = async (
       throw new Error(`API 请求失败 (${res.status}): ${errorText}`);
     }
     
-    return res.json() as Promise<NanoBananaResponse>;
+    return res.json();
   });
   
-  // 解析响应
-  const result: GeneratedContent = { text: null, imageUrl: null };
-  
-  if (response.error) {
-    throw new Error(`API 错误: ${response.error.message}`);
+  // 检查提交结果
+  if (submitResponse.error) {
+    throw new Error(`API 错误: ${submitResponse.error.message}`);
   }
   
-  if (response.data && response.data.length > 0) {
-    const imageData = response.data[0];
-    if (imageData.url) {
-      result.imageUrl = imageData.url;
-    } else if (imageData.b64_json) {
-      result.imageUrl = `data:image/png;base64,${imageData.b64_json}`;
+  // 获取 task_id
+  const taskId = submitResponse.data || submitResponse.task_id;
+  if (!taskId) {
+    throw new Error('未获取到任务ID');
+  }
+  
+  console.log(`[贞贞API] 任务已提交，taskId: ${taskId}`);
+  
+  // 2. 轮询查询任务状态
+  const maxAttempts = 120;  // 最多轮询120次
+  const interval = 5000;    // 每5秒查询一次
+  const baseUrl = thirdPartyConfig.baseUrl.replace(/\/$/, '');
+  
+  for (let i = 0; i < maxAttempts; i++) {
+    await new Promise(r => setTimeout(r, interval));
+    
+    const statusResponse = await fetch(`${baseUrl}/v1/images/tasks/${taskId}`, {
+      headers: {
+        'Authorization': `Bearer ${thirdPartyConfig!.apiKey}`
+      }
+    });
+    
+    if (!statusResponse.ok) {
+      console.warn(`[贞贞API] 查询任务状态失败: ${statusResponse.status}`);
+      continue;
     }
+    
+    const result = await statusResponse.json();
+    console.log(`[贞贞API] 轮询 #${i + 1}, status: ${result.data?.status || 'unknown'}`);
+    
+    // 检查状态
+    const status = result.data?.status;
+    
+    if (status === 'SUCCESS') {
+      // 任务完成，获取图片URL
+      const imageUrl = result.data?.data?.data?.[0]?.url || result.data?.data?.[0]?.url;
+      if (imageUrl) {
+        console.log(`[贞贞API] 任务完成，图片URL: ${imageUrl}`);
+        return { text: null, imageUrl };
+      }
+      throw new Error('任务完成但未返回图片URL');
+    }
+    
+    if (status === 'FAILURE') {
+      // 任务失败
+      const failReason = result.data?.fail_reason || result.data?.message || '未知错误';
+      throw new Error(`图片生成失败: ${failReason}`);
+    }
+    
+    if (status === 'IN_PROGRESS') {
+      // 任务进行中，继续轮询
+      const progress = result.data?.progress || '处理中';
+      console.log(`[贞贞API] 任务进行中... ${progress}`);
+      continue;
+    }
+    
+    // 其他未知状态
+    console.warn(`[贞贞API] 未知状态: ${status}`);
   }
   
-  if (!result.imageUrl) {
-    throw new Error("API 未返回图片");
-  }
-  
-  return result;
+  throw new Error('图片生成超时，请稍后查询结果');
 };
 
 // 贞贞API文字处理/图片分析 (Chat Completions)
@@ -311,7 +369,42 @@ export const chatWithThirdPartyApi = async (
 };
 
 export const editImageWithGemini = async (files: File[], prompt: string, config: ImageEditConfig, creativeIdeaCost?: number): Promise<GeneratedContent> => {
-  // 如果启用了贞贞API，使用贞贞API
+  // 云端模式：调用后端 API
+  if (isCloudMode() && cloudModeConfig) {
+    console.log('[Cloud Mode] 使用后端 API 生成图片');
+    
+    const baseUrl = cloudModeConfig.baseUrl.replace(/\/$/, '');
+    const imageParts = files.length > 0 ? await Promise.all(files.map(file => fileToBase64(file))) : null;
+    
+    const response = await fetch(`${baseUrl}/api/ai/generate-image`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${cloudModeConfig.token}`,
+      },
+      body: JSON.stringify({
+        prompt,
+        imageBase64: imageParts?.[0] || null,
+        aspectRatio: config.aspectRatio,
+        imageSize: config.imageSize,
+      }),
+    });
+
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.message || '后端生成失败');
+    }
+
+    const result = await response.json();
+    
+    if (result.success && result.data?.imageUrl) {
+      return { imageUrl: result.data.imageUrl, text: null };
+    }
+    
+    throw new Error(result.message || '生成失败');
+  }
+
+  // 本地贞贞API模式
   if (thirdPartyConfig && thirdPartyConfig.enabled) {
     return editImageWithThirdPartyApi(files, prompt, config, creativeIdeaCost);
   }

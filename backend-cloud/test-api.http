@@ -1,0 +1,40 @@
+### FlowCanvas 云端后端 API 测试
+
+### 1. 健康检查
+GET http://localhost:3000/api/health
+
+### 2. 用户登录
+POST http://localhost:3000/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "admin123"
+}
+
+### 3. 获取当前用户 (需要Token)
+GET http://localhost:3000/api/auth/me
+Authorization: Bearer {{token}}
+
+### 4. 获取创意库列表 (需要Token)
+GET http://localhost:3000/api/creative-ideas
+Authorization: Bearer {{token}}
+
+### 5. 创建创意 (需要Token)
+POST http://localhost:3000/api/creative-ideas
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "title": "测试创意",
+  "prompt": "这是一个测试提示词",
+  "category": "art"
+}
+
+### 6. 刷新Token
+POST http://localhost:3000/api/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "{{refreshToken}}"
+}

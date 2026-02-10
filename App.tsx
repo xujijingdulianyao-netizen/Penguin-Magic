@@ -3,7 +3,7 @@ import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react'
 import { ImageUploader } from './components/ImageUploader';
 import { normalizeImageUrl } from './utils/image';
 import { GeneratedImageDisplay } from './components/GeneratedImageDisplay';
-import { editImageWithGemini, generateCreativePromptFromImage, initializeAiClient, processBPTemplate, setThirdPartyConfig, optimizePrompt } from './services/geminiService';
+import { editImageWithGemini, generateCreativePromptFromImage, initializeAiClient, processBPTemplate, setThirdPartyConfig, setCloudModeConfig, optimizePrompt } from './services/geminiService';
 import CreativeExtractor, { extractCreatives } from './services/creativeExtractor';
 import { ApiStatus, GeneratedContent, CreativeIdea, SmartPlusConfig, ThirdPartyApiConfig, GenerationHistory, DesktopItem, DesktopImageItem, DesktopFolderItem, DesktopStackItem, DesktopVideoItem, CreativeCategoryType } from './types';
 import { ImagePreviewModal } from './components/ImagePreviewModal';
@@ -11,7 +11,7 @@ import { AddCreativeIdeaModal } from './components/AddCreativeIdeaModal';
 import { SettingsModal } from './components/SettingsModal';
 import { CreativeLibrary } from './components/CreativeLibrary';
 import { WelcomeScreen } from './components/WelcomeScreen';
-import { Library as LibraryIcon, Settings as SettingsIcon, Zap as BoltIcon, PlusCircle as PlusCircleIcon, Image as ImageIcon, Lightbulb as LightbulbIcon, AlertTriangle as WarningIcon, Plug as PlugIcon, Gem as DiamondIcon, Sun, Moon, HelpCircle, Home, Database, Maximize2, X, Lock, Edit as EditIcon, Star, Trash2, Clock, Grid3x3, Monitor, Folder, Check, ChevronDown, Minus, Plus } from 'lucide-react';
+import { Library as LibraryIcon, Settings as SettingsIcon, Zap as BoltIcon, PlusCircle as PlusCircleIcon, Image as ImageIcon, Lightbulb as LightbulbIcon, AlertTriangle as WarningIcon, Plug as PlugIcon, Gem as DiamondIcon, Sun, Moon, HelpCircle, Home, Database, Maximize2, X, Lock, Edit as EditIcon, Star, Trash2, Clock, Grid3x3, Monitor, Folder, Check, ChevronDown, Minus, Plus, KeyRound, LogOut } from 'lucide-react';
 import { GenerateButton } from './components/GenerateButton';
 import { HistoryStrip } from './components/HistoryStrip';
 import * as creativeIdeasApi from './services/api/creativeIdeas';
@@ -20,10 +20,13 @@ import * as desktopApi from './services/api/desktop';
 import { saveToOutput, saveToInput, downloadRemoteToOutput, saveVideoToOutput, saveThumbnail } from './services/api/files';
 import { downloadImage } from './services/export';
 import { ThemeProvider, useTheme, SnowfallEffect } from './contexts/ThemeContext';
+import { useRuntimeMode, DataServiceProvider } from './contexts/DataServiceContext';
 import { RHTaskQueueProvider } from './contexts/RHTaskQueueContext';
 import { Desktop, createDesktopItemFromHistory, TOP_OFFSET } from './components/Desktop';
 import { HistoryDock } from './components/HistoryDock';
 import PebblingCanvas from './components/PebblingCanvas';
+import { LoginModal } from './components/LoginModal';
+import { ChangePasswordModal } from './components/ChangePasswordModal';
 
 
 interface LeftPanelProps {
@@ -58,6 +61,12 @@ interface LeftPanelProps {
   isThirdPartyApiEnabled: boolean;
   onClearTemplate: () => void;
   backendStatus: 'connected' | 'disconnected' | 'checking'; // 后端连接状态
+  // 登录相关
+  currentUser: { username: string; role: string } | null;
+  onShowLogin: () => void;
+  setLoginError: (error: string | null) => void;
+  onLogout: () => void;
+  onShowChangePassword: () => void;
 }
 
 interface RightPanelProps {
@@ -179,8 +188,86 @@ const LeftPanel: React.FC<LeftPanelProps> = ({
   isThirdPartyApiEnabled,
   onClearTemplate,
   backendStatus,
+  // 登录相关
+  currentUser,
+  onShowLogin,
+  setLoginError,
+  onLogout,
+  onShowChangePassword,
 }) => {
   const { theme, themeName, setTheme } = useTheme();
+  const { mode, switchMode, isLocal, isCloud } = useRuntimeMode();
+
+  // 用户菜单下拉组件
+  const UserMenu: React.FC<{
+    currentUser: { username: string; role: string };
+    onLogout: () => void;
+    onShowChangePassword: () => void;
+  }> = ({ currentUser, onLogout, onShowChangePassword }) => {
+    const [isOpen, setIsOpen] = useState(false);
+    const menuRef = useRef<HTMLDivElement>(null);
+
+    // 点击外部关闭菜单
+    useEffect(() => {
+      const handleClickOutside = (e: MouseEvent) => {
+        if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+          setIsOpen(false);
+        }
+      };
+      if (isOpen) {
+        document.addEventListener('mousedown', handleClickOutside);
+      }
+      return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, [isOpen]);
+
+    return (
+      <div ref={menuRef} className="relative">
+        {/* 头像按钮 */}
+        <button
+          onClick={() => setIsOpen(!isOpen)}
+          className="flex items-center gap-2 w-full p-1.5 rounded-lg hover:bg-white/5 transition-all"
+        >
+          <div className="w-7 h-7 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center">
+            <span className="text-[11px] font-medium text-white">
+              {currentUser.username.charAt(0).toUpperCase()}
+            </span>
+          </div>
+          <div className="flex flex-col items-start flex-1">
+            <span className="text-[11px] text-white/80">{currentUser.username}</span>
+            <span className="text-[9px] text-white/40">{currentUser.role === 'ADMIN' ? '管理员' : '用户'}</span>
+          </div>
+          <ChevronDown className={`w-3.5 h-3.5 text-white/40 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+        </button>
+
+        {/* 下拉菜单 */}
+        {isOpen && (
+          <div className="absolute left-0 right-0 top-full mt-1 py-1 rounded-lg bg-[#1a1a2e] border border-white/10 shadow-xl z-50">
+            <button
+              onClick={() => {
+                setIsOpen(false);
+                onShowChangePassword();
+              }}
+              className="w-full px-3 py-2 flex items-center gap-2 text-[11px] text-white/70 hover:text-white hover:bg-white/5 transition-all"
+            >
+              <KeyRound className="w-3.5 h-3.5" />
+              修改密码
+            </button>
+            <div className="mx-2 my-1 h-px bg-white/10" />
+            <button
+              onClick={() => {
+                setIsOpen(false);
+                onLogout();
+              }}
+              className="w-full px-3 py-2 flex items-center gap-2 text-[11px] text-white/70 hover:text-red-400 hover:bg-white/5 transition-all"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              退出登录
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  };
   
   // 提示词放大弹窗状态
   const [isPromptExpanded, setIsPromptExpanded] = useState(false);
@@ -240,64 +327,19 @@ const LeftPanel: React.FC<LeftPanelProps> = ({
   const canEditPrompt = activeTemplate?.allowEditPrompt !== false;
   
   return (
-  <aside 
-    className="w-[280px] flex-shrink-0 flex flex-col h-full z-20 relative transition-colors duration-300"
-    style={{
-      background: theme.colors.bgPrimary,
-      borderRight: `1px solid ${theme.colors.border}`,
-    }}
-  >
+  <aside className="tapnow-panel w-[280px] flex-shrink-0 flex flex-col h-full z-20 relative">
       {/* 微妙的内发光效果 */}
-      <div 
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          background: 'radial-gradient(ellipse 80% 50% at 50% 0%, rgba(59,130,246,0.03) 0%, transparent 50%)',
-        }}
-      />
+      <div className="absolute inset-0 pointer-events-none bg-gradient-to-b from-blue-500/5 to-transparent" />
       
       {/* 顶部导航栏 */}
-      <div 
-        className="relative px-4 py-3.5 flex items-center justify-between"
-        style={{ 
-          borderBottom: `1px solid ${theme.colors.border}` 
-        }}
-      >
-        <div className="flex items-center gap-2.5">
-          <div 
-            className="w-8 h-8 rounded-xl flex items-center justify-center shadow-lg ring-1"
-            style={{
-              backgroundColor: isDark ? '#000000' : theme.colors.bgTertiary,
-              boxShadow: isDark ? '0 10px 15px -3px rgba(0,0,0,0.5)' : '0 4px 6px -1px rgba(0,0,0,0.1)',
-            }}
-          >
-            <img 
-              src={isDark ? "/icons/p-icon-white.svg" : "/icons/p-icon-black.svg"} 
-              alt="P" 
-              className="w-5 h-5" 
-            />
-          </div>
-          <div>
-            <h1 className="text-sm font-bold" style={{ color: theme.colors.textPrimary }}>Penguin UI</h1>
-            <p className="text-[9px] font-medium tracking-wide" style={{ color: theme.colors.textMuted }}>PenguinPebbling</p>
-          </div>
-        </div>
+      <div className="tapnow-panel-header px-4 py-3.5 flex items-center justify-between">
+        <div />
         
         <div className="flex items-center gap-1">
           {/* 明暗切换 */}
           <button
             onClick={toggleDarkMode}
-            className="w-7 h-7 rounded-full flex items-center justify-center transition-all duration-200"
-            style={{
-              color: isDark ? '#9ca3af' : '#64748b',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.background = isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)';
-              e.currentTarget.style.color = isDark ? '#fff' : '#0f172a';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.background = 'transparent';
-              e.currentTarget.style.color = isDark ? '#9ca3af' : '#64748b';
-            }}
+            className="tapnow-btn-icon tapnow-btn-icon-sm"
             title={isDark ? '浅色' : '深色'}
           >
             {isDark ? (
@@ -309,18 +351,7 @@ const LeftPanel: React.FC<LeftPanelProps> = ({
           {/* 帮助按钮 */}
           <button
             onClick={() => setIsHelpOpen(true)}
-            className="w-7 h-7 rounded-full flex items-center justify-center transition-all duration-200"
-            style={{
-              color: isDark ? '#9ca3af' : '#64748b',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.background = isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)';
-              e.currentTarget.style.color = isDark ? '#fff' : '#0f172a';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.background = 'transparent';
-              e.currentTarget.style.color = isDark ? '#9ca3af' : '#64748b';
-            }}
+            className="tapnow-btn-icon tapnow-btn-icon-sm"
             title="帮助"
           >
             <HelpCircle className="w-3.5 h-3.5" />
@@ -328,18 +359,7 @@ const LeftPanel: React.FC<LeftPanelProps> = ({
           {/* 设置按钮 */}
           <button
             onClick={onSettingsClick}
-            className="w-7 h-7 rounded-full flex items-center justify-center transition-all duration-200"
-            style={{
-              color: isDark ? '#9ca3af' : '#64748b',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.background = isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)';
-              e.currentTarget.style.color = isDark ? '#fff' : '#0f172a';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.background = 'transparent';
-              e.currentTarget.style.color = isDark ? '#9ca3af' : '#64748b';
-            }}
+            className="tapnow-btn-icon tapnow-btn-icon-sm"
             title="设置"
           >
             <SettingsIcon className="w-3.5 h-3.5" />
@@ -347,60 +367,72 @@ const LeftPanel: React.FC<LeftPanelProps> = ({
         </div>
       </div>
       
-      {/* 本地版模式信息栏 */}
-      <div 
-        className="relative mx-3 mt-3 p-3 rounded-2xl transition-colors duration-300"
-        style={{ 
-          background: theme.colors.bgSecondary,
-          border: `1px solid ${theme.colors.border}`,
-          boxShadow: theme.colors.shadow,
-        }}
-      >
-        <div className="flex items-center gap-2.5">
-          {/* 本地版图标 - 根据后端状态变色 */}
-          <div 
-            className={`w-9 h-9 rounded-full flex items-center justify-center shadow-lg ring-2 ring-white/20 transition-all duration-300 ${
-              backendStatus === 'connected' 
-                ? 'bg-gradient-to-br from-green-400 to-emerald-500' 
-                : backendStatus === 'checking'
-                  ? 'bg-gradient-to-br from-yellow-400 to-amber-500 animate-pulse'
-                  : 'bg-gradient-to-br from-red-400 to-rose-500'
-            }`}
-            title={backendStatus === 'connected' ? '后端连接正常' : backendStatus === 'checking' ? '正在检测后端...' : '后端已断开连接'}
-          >
-            <Home className="w-5 h-5 text-white" />
+      {/* 版本切换栏 - 简洁设计 */}
+      <div className="mx-3 mt-3 p-2.5 rounded-xl" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}>
+        <div className="flex items-center justify-between">
+          {/* 左侧：状态指示 */}
+          <div className="flex items-center gap-2">
+            <div className={`w-2 h-2 rounded-full ${isLocal ? 'bg-emerald-400' : 'bg-blue-400'}`}></div>
+            <span className="text-[11px] text-white/70">{isLocal ? '本地' : '云端'}</span>
           </div>
           
-          {/* 模式信息 */}
-          <div className="flex-1 min-w-0">
-            <p className="text-xs font-semibold" style={{ color: theme.colors.textPrimary }}>
-              本地版本
-            </p>
-            <div 
-              className="inline-flex items-center gap-1 mt-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-medium"
-              style={{
-                background: 'rgba(34,197,94,0.15)',
-                color: '#4ade80'
+          {/* 中间：分段式切换按钮 */}
+          <div className="flex items-center rounded-lg p-0.5" style={{ background: 'rgba(0,0,0,0.25)' }}>
+            <button
+              onClick={async () => {
+                console.log('[ModeSwitch] 点击切换到本地模式, 当前模式:', mode);
+                try {
+                  await switchMode('local');
+                  console.log('[ModeSwitch] 切换到本地模式成功');
+                } catch (error) {
+                  console.error('[ModeSwitch] 切换到本地模式失败:', error);
+                }
               }}
+              className={`px-3 py-1 rounded-md text-[11px] font-medium transition-all duration-200 ${
+                isLocal 
+                  ? 'bg-white/10 text-white' 
+                  : 'text-white/40 hover:text-white/60'
+              }`}
             >
-              <span className="text-[8px]">{modeDisplay.icon}</span>
-              <span>{modeDisplay.text}</span>
-            </div>
+              本地
+            </button>
+            <button
+              onClick={async () => {
+                if (!currentUser) {
+                  // 未登录，显示登录弹窗
+                  onShowLogin();
+                  setLoginError('请先登录后使用云端模式');
+                } else {
+                  // 已登录，切换到云端模式
+                  await switchMode('cloud');
+                }
+              }}
+              className={`px-3 py-1 rounded-md text-[11px] font-medium transition-all duration-200 ${
+                isCloud 
+                  ? 'bg-white/10 text-white' 
+                  : 'text-white/40 hover:text-white/60'
+              }`}
+            >
+              云端
+            </button>
           </div>
           
-          {/* 数据本地存储标识 */}
-          <div 
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full"
-            style={{
-              background: 'rgba(34,197,94,0.1)',
-              border: '1px solid rgba(34,197,94,0.2)',
-            }}
-            title="数据存储在本地"
-          >
-            <Database className="w-3.5 h-3.5 text-green-400" />
-            <span className="text-[10px] font-medium text-green-400">本地</span>
+          {/* 右侧：API 模式 */}
+          <div className="flex items-center gap-1">
+            <span className="text-[10px] text-white/40">{modeDisplay.text}</span>
           </div>
         </div>
+        
+        {/* 用户信息和下拉菜单 */}
+        {currentUser && (
+          <div className="mt-2 pt-2 border-t border-white/5 relative">
+            <UserMenu 
+              currentUser={currentUser}
+              onLogout={onLogout}
+              onShowChangePassword={onShowChangePassword}
+            />
+          </div>
+        )}
       </div>
       
       {/* 可滚动内容区域 */}
@@ -419,36 +451,20 @@ const LeftPanel: React.FC<LeftPanelProps> = ({
         </div>
         
         {/* 模型参数卡片 - 可折叠 */}
-        <div 
-          className="flex-shrink-0 rounded-2xl mb-4 transition-colors duration-300 overflow-hidden"
-          style={{
-            background: theme.colors.bgSecondary,
-            border: `1px solid ${theme.colors.border}`,
-          }}
-        >
+      <div className="tapnow-card flex-shrink-0 mb-4 overflow-hidden">
            {/* 可点击的标题栏 */}
            <button
              onClick={() => setIsParamsExpanded(!isParamsExpanded)}
-             className="w-full flex items-center justify-between p-4 transition-colors"
-             style={{
-               background: 'transparent',
-             }}
-             onMouseEnter={(e) => {
-               e.currentTarget.style.background = isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.03)';
-             }}
-             onMouseLeave={(e) => {
-               e.currentTarget.style.background = 'transparent';
-             }}
+             className="w-full flex items-center justify-between p-4 tapnow-card-header"
            >
              <div className="flex items-center gap-2">
                 <div className="w-6 h-6 rounded-lg bg-blue-500/20 flex items-center justify-center ring-1 ring-blue-500/20">
                   <ImageIcon className="w-3 h-3 text-blue-400"/>
                 </div>
-                <h3 className="text-[11px] font-semibold" style={{ color: theme.colors.textPrimary }}>参数配置</h3>
+                <h3 className="tapnow-text-sm tapnow-font-semibold">参数配置</h3>
              </div>
              <ChevronDown 
-               className={`w-4 h-4 transition-transform duration-200 ${isParamsExpanded ? 'rotate-180' : ''}`}
-               style={{ color: theme.colors.textMuted }}
+               className={`w-4 h-4 transition-transform duration-200 tapnow-text-muted ${isParamsExpanded ? 'rotate-180' : ''}`}
              />
            </button>
            
@@ -458,23 +474,17 @@ const LeftPanel: React.FC<LeftPanelProps> = ({
               {/* 画面比例 */}
               <div>
                   <div className="flex justify-between mb-2">
-                       <span className="text-[10px] font-medium" style={{ color: theme.colors.textMuted }}>画面比例</span>
-                       <span className="text-[10px] font-mono font-semibold text-blue-400">{aspectRatio}</span>
+                       <span className="tapnow-label">画面比例</span>
+                       <span className="tapnow-text-xs tapnow-font-mono tapnow-font-semibold tapnow-text-primary">{aspectRatio}</span>
                   </div>
                   <div className="grid grid-cols-6 gap-1">
                       {['Auto', '1:1', '3:4', '4:3', '9:16', '16:9'].map(ratio => (
                           <button
                               key={ratio}
                               onClick={() => setAspectRatio(ratio)}
-                              className={`py-1.5 text-[9px] font-semibold rounded-lg transition-all duration-200 ${
-                                  aspectRatio === ratio
-                                      ? 'bg-blue-500 text-white shadow-md shadow-blue-500/25'
-                                      : ''
+                              className={`tapnow-btn tapnow-btn-sm tapnow-btn-outline ${
+                                  aspectRatio === ratio ? 'tapnow-btn-primary' : ''
                               }`}
-                              style={aspectRatio !== ratio ? {
-                                background: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.04)',
-                                color: isDark ? '#737373' : '#6b7280',
-                              } : undefined}
                           >
                               {ratio}
                           </button>
@@ -485,15 +495,9 @@ const LeftPanel: React.FC<LeftPanelProps> = ({
                           <button
                               key={ratio}
                               onClick={() => setAspectRatio(ratio)}
-                              className={`py-1.5 text-[9px] font-semibold rounded-lg transition-all duration-200 ${
-                                  aspectRatio === ratio
-                                      ? 'bg-blue-500 text-white shadow-md shadow-blue-500/25'
-                                      : ''
+                              className={`tapnow-btn tapnow-btn-sm tapnow-btn-outline ${
+                                  aspectRatio === ratio ? 'tapnow-btn-primary' : ''
                               }`}
-                              style={aspectRatio !== ratio ? {
-                                background: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.04)',
-                                color: isDark ? '#737373' : '#6b7280',
-                              } : undefined}
                           >
                               {ratio}
                           </button>
@@ -504,18 +508,16 @@ const LeftPanel: React.FC<LeftPanelProps> = ({
               {/* 分辨率 */}
               <div>
                   <div className="flex justify-between mb-2">
-                       <span className="text-[10px] font-medium" style={{ color: isDark ? '#9ca3af' : '#6b7280' }}>分辨率</span>
-                       <span className="text-[10px] font-mono font-semibold text-blue-400">{imageSize}</span>
+                       <span className="tapnow-label">分辨率</span>
+                       <span className="tapnow-text-xs tapnow-font-mono tapnow-font-semibold tapnow-text-primary">{imageSize}</span>
                   </div>
                   <div className="grid grid-cols-3 gap-1">
                        {['1K', '2K', '4K'].map(size => (
                           <button
                               key={size}
                               onClick={() => setImageSize(size)}
-                              className={`py-1.5 text-[10px] font-semibold rounded-lg transition-all ${
-                                  imageSize === size
-                                      ? 'bg-blue-500 text-white shadow-md shadow-blue-500/25 ring-1 ring-white/20'
-                                      : `${isDark ? 'bg-white/[0.03] text-gray-500 hover:bg-white/[0.06]' : 'bg-black/[0.03] text-gray-500 hover:bg-black/[0.06]'} hover:text-blue-400`
+                              className={`tapnow-btn tapnow-btn-sm tapnow-btn-outline ${
+                                  imageSize === size ? 'tapnow-btn-primary' : ''
                               }`}
                           >
                               {size}
@@ -531,23 +533,12 @@ const LeftPanel: React.FC<LeftPanelProps> = ({
         <div className="flex-1 flex flex-col min-h-[150px]">
           <div className="flex items-center justify-between mb-2">
              <div className="flex items-center gap-1.5">
-               <h2 className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: isDark ? '#6b7280' : '#9ca3af' }}>
-                  {hasActiveTemplate ? '关键词' : '提示词'}
-               </h2>
+               <h2 className="tapnow-label">{hasActiveTemplate ? '关键词' : '提示词'}</h2>
                {/* 放大按钮 - BP模式也支持放大查看 */}
                {canViewPrompt && (
                  <button
                    onClick={() => setIsPromptExpanded(true)}
-                   className="w-5 h-5 rounded-md flex items-center justify-center transition-all hover:scale-110"
-                   style={{ 
-                     color: isDark ? '#6b7280' : '#9ca3af',
-                   }}
-                   onMouseEnter={(e) => {
-                     e.currentTarget.style.background = isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)';
-                   }}
-                   onMouseLeave={(e) => {
-                     e.currentTarget.style.background = 'transparent';
-                   }}
+                   className="tapnow-btn-icon tapnow-btn-icon-xs"
                    title="放大查看 (Esc关闭)"
                  >
                    <Maximize2 className="w-3 h-3" />
@@ -557,47 +548,25 @@ const LeftPanel: React.FC<LeftPanelProps> = ({
              <div className="flex items-center gap-1.5">
                {hasActiveTemplate && (
                  <div className="flex items-center gap-1">
-                   <span 
-                     className="px-2 py-0.5 rounded-md text-[9px] font-semibold"
-                     style={{
-                       background: activeBPTemplate 
-                         ? 'rgba(238,209,109,0.15)'
-                         : 'rgba(59,130,246,0.15)',
-                       color: activeBPTemplate
-                         ? '#eed16d'
-                         : '#60a5fa',
-                     }}
-                   >
+                   <span className={`tapnow-badge ${activeBPTemplate ? 'tapnow-badge-warning' : 'tapnow-badge-primary'} text-[9px] font-semibold`}>
                      {activeTemplateName}
                    </span>
                    {/* 作者显示 */}
                    {activeTemplate?.author && (
-                     <span 
-                       className="text-[9px] font-medium"
-                       style={{ color: activeBPTemplate ? '#eed16d' : '#60a5fa' }}
-                     >
+                     <span className="tapnow-text-xs tapnow-font-medium">
                        @{activeTemplate.author}
                      </span>
                    )}
                    <button
                      onClick={onClearTemplate}
-                     className="w-5 h-5 rounded-md flex items-center justify-center transition-all hover:scale-110"
-                     style={{ 
-                       color: isDark ? '#6b7280' : '#9ca3af',
-                     }}
+                     className="tapnow-btn-icon tapnow-btn-icon-xs"
                      title="卸载 (Esc)"
                    >
-                     <X className="w-3 h-3 hover:text-gray-400" />
+                     <X className="w-3 h-3" />
                    </button>
                  </div>
                )}
-               <span 
-                 className="px-2 py-0.5 rounded-md text-[9px] font-semibold"
-                 style={{
-                   background: isThirdPartyApiEnabled ? 'rgba(59,130,246,0.12)' : 'rgba(59,130,246,0.12)',
-                   color: isThirdPartyApiEnabled ? '#3b82f6' : '#60a5fa'
-                 }}
-               >
+               <span className="tapnow-badge tapnow-badge-outline tapnow-badge-primary text-[9px] font-semibold">
                  {isThirdPartyApiEnabled ? 'Nano' : 'Gemini'}
                </span>
              </div>
@@ -626,24 +595,17 @@ const LeftPanel: React.FC<LeftPanelProps> = ({
                      : "描述想生成的画面..."
                  }
                  readOnly={!!activeBPTemplate || !canEditPrompt}
-                 className={`w-full flex-1 min-h-[100px] p-3 pr-11 rounded-xl resize-none text-[11px] transition-all ${
+                 className={`w-full flex-1 min-h-[100px] p-3 pr-11 rounded-xl resize-none tapnow-text-sm transition-all ${
                      !canEditPrompt ? 'cursor-not-allowed opacity-60' : ''
                  }`}
-                 style={{
-                   background: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)',
-                   border: `1px solid ${isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)'}`,
-                   color: isDark ? '#fff' : '#0f172a',
-                 }}
                />
                <button
                  onClick={smartPromptGenStatus === ApiStatus.Loading ? onCancelSmartPrompt : handleGenerateSmartPrompt}
                  disabled={smartPromptGenStatus !== ApiStatus.Loading && !canGenerateSmartPrompt}
                  className={`absolute top-2 right-2 w-8 h-8 rounded-lg text-white shadow-lg disabled:opacity-30 disabled:cursor-not-allowed transition-all hover:scale-105 active:scale-95 flex items-center justify-center ring-1 ring-white/20 ${
                      smartPromptGenStatus === ApiStatus.Loading
-                     ? 'bg-gradient-to-br from-gray-500 to-gray-600 shadow-gray-500/30'
-                     : activeBPTemplate 
-                     ? 'bg-gradient-to-br from-blue-500 to-blue-600 shadow-blue-500/30' 
-                     : 'bg-blue-500 shadow-blue-500/30'
+                     ? 'bg-gray-500'
+                     : 'bg-blue-500'
                  }`}
                  title={smartPromptGenStatus === ApiStatus.Loading ? "取消" : "生成"}
                >
@@ -655,42 +617,17 @@ const LeftPanel: React.FC<LeftPanelProps> = ({
                </button>
             </div>
           ) : (
-            <div 
-              className="p-3 rounded-xl"
-              style={{
-                background: isDark ? 'rgba(59,130,246,0.08)' : 'rgba(59,130,246,0.06)',
-                border: `1px solid ${isDark ? 'rgba(59,130,246,0.15)' : 'rgba(59,130,246,0.1)'}`,
-              }}
-            >
+            <div className="tapnow-card p-3">
               <div className="flex items-center gap-2 mb-1.5">
-                <div 
-                  className="w-6 h-6 rounded-lg flex items-center justify-center"
-                  style={{ background: 'rgba(59,130,246,0.15)' }}
-                >
+                <div className="w-6 h-6 rounded-lg flex items-center justify-center bg-blue-500/15">
                   <Lock className="w-3.5 h-3.5 text-blue-400" />
                 </div>
-                <span className="text-xs font-semibold text-blue-400">提示词已加密</span>
+                <span className="tapnow-text-xs tapnow-font-semibold tapnow-text-primary">提示词已加密</span>
               </div>
-              <p className="text-[10px]" style={{ color: isDark ? '#9ca3af' : '#6b7280' }}>
-                填写输入框后点击生成即可
-              </p>
+              <p className="tapnow-text-xs tapnow-text-muted">填写输入框后点击生成即可</p>
             </div>
           )}
         </div>
-      </div>
-      
-      {/* 底部免责声明 - 更简洁 */}
-      <div 
-        className="mx-3 mb-3 px-3 py-2 rounded-lg text-center"
-        style={{ 
-          background: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)',
-          border: `1px solid ${isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.04)'}`,
-        }}
-      >
-        <p className="text-[9px] font-medium flex items-center justify-center gap-1" style={{ color: isDark ? '#4b5563' : '#9ca3af' }}>
-          <WarningIcon className="w-3 h-3" />
-          AI 内容仅供学习测试
-        </p>
       </div>
       
       {/* 提示词放大弹窗 */}
@@ -751,11 +688,10 @@ const LeftPanel: React.FC<LeftPanelProps> = ({
               </div>
               <button
                 onClick={() => setIsPromptExpanded(false)}
-                className="w-7 h-7 rounded-lg flex items-center justify-center transition-all hover:scale-105 hover:bg-gray-500/20"
-                style={{ color: isDark ? '#9ca3af' : '#6b7280' }}
+                className="tapnow-btn-icon tapnow-btn-icon-sm"
                 title="关闭 (Esc)"
               >
-                <X className="w-4 h-4 hover:text-gray-400" />
+                <X className="w-4 h-4" />
               </button>
             </div>
             
@@ -763,43 +699,25 @@ const LeftPanel: React.FC<LeftPanelProps> = ({
             {activeBPTemplate ? (
               <>
                 {/* BP变量配置区域 - 放大版 */}
-                <div 
-                  className="p-4 mb-4 rounded-xl"
-                  style={{
-                    background: isDark 
-                      ? 'linear-gradient(135deg, rgba(238,209,109,0.12) 0%, rgba(238,209,109,0.06) 100%)'
-                      : 'rgba(238,209,109,0.1)',
-                    border: `1px solid ${isDark ? 'rgba(238,209,109,0.2)' : 'rgba(238,209,109,0.15)'}`,
-                  }}
-                >
+                <div className="tapnow-card tapnow-card-warning p-4 mb-4">
                   <div className="flex items-center gap-2 mb-4">
-                    <span className="text-xs font-semibold" style={{ color: '#eed16d' }}>变量配置</span>
-                    <span className="text-[10px] px-1.5 py-0.5 rounded" style={{ background: 'rgba(238,209,109,0.2)', color: '#eed16d' }}>
-                      填写变量后生成提示词
-                    </span>
+                    <span className="tapnow-text-xs tapnow-font-semibold tapnow-text-warning">变量配置</span>
+                    <span className="tapnow-badge tapnow-badge-warning text-[10px]">填写变量后生成提示词</span>
                   </div>
                   
                   {/* 变量输入列表 */}
                   <div className="space-y-4">
                     {(activeBPTemplate.bpFields?.filter(f => f.type === 'input') || []).map(field => (
                       <div key={field.id}>
-                        <label 
-                          className="text-xs font-medium mb-2 flex justify-between"
-                          style={{ color: isDark ? '#d1d5db' : '#4b5563' }}
-                        >
+                        <label className="tapnow-label mb-2 flex justify-between">
                           <span>{field.label}</span>
-                          <span className="text-[10px] font-mono" style={{ color: 'rgba(238,209,109,0.7)' }}>/{field.name}</span>
+                          <span className="tapnow-text-xs tapnow-font-mono tapnow-text-warning">/{field.name}</span>
                         </label>
                         <input 
                           type="text"
                           value={bpInputs[field.id] || ''}
                           onChange={(e) => setBpInput(field.id, e.target.value)}
-                          className="w-full text-sm p-3 rounded-lg transition-all"
-                          style={{
-                            background: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.03)',
-                            border: `1px solid ${isDark ? 'rgba(238,209,109,0.25)' : 'rgba(238,209,109,0.2)'}`,
-                            color: isDark ? '#fff' : '#0f172a',
-                          }}
+                          className="tapnow-input w-full"
                           placeholder={`输入 ${field.label}...`}
                         />
                       </div>
@@ -807,24 +725,15 @@ const LeftPanel: React.FC<LeftPanelProps> = ({
                     
                     {/* 智能体提示 */}
                     {(activeBPTemplate.bpFields?.filter(f => f.type === 'agent') || []).length > 0 && (
-                      <div 
-                        className="p-3 rounded-lg text-center"
-                        style={{ background: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)' }}
-                      >
-                        <span className="text-[11px]" style={{ color: isDark ? '#9ca3af' : '#6b7280' }}>
+                      <div className="tapnow-card tapnow-card-outline p-3 text-center">
+                        <span className="tapnow-text-sm tapnow-text-muted">
                           🤖 包含 {activeBPTemplate.bpFields?.filter(f => f.type === 'agent').length} 个智能体变量，点击生成时自动处理
                         </span>
                       </div>
                     )}
                     
                     {(activeBPTemplate.bpFields?.filter(f => f.type === 'input') || []).length === 0 && (
-                      <p 
-                        className="text-xs italic p-3 rounded text-center"
-                        style={{ 
-                          background: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)',
-                          color: isDark ? '#6b7280' : '#9ca3af',
-                        }}
-                      >
+                      <p className="tapnow-card tapnow-card-outline tapnow-text-sm tapnow-text-muted p-3 rounded text-center italic">
                         此模板仅含智能体变量，点击生成自动运行
                       </p>
                     )}
@@ -835,20 +744,11 @@ const LeftPanel: React.FC<LeftPanelProps> = ({
                 {canViewPrompt && prompt && (
                   <div className="mb-4">
                     <div className="flex items-center gap-2 mb-2">
-                      <span className="text-xs font-medium" style={{ color: isDark ? '#9ca3af' : '#6b7280' }}>生成的提示词</span>
-                      <span className="text-[9px] px-1.5 py-0.5 rounded" style={{ background: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)', color: isDark ? '#6b7280' : '#9ca3af' }}>
-                        只读
-                      </span>
+                      <span className="tapnow-label">生成的提示词</span>
+                      <span className="tapnow-badge tapnow-badge-outline text-[9px]">只读</span>
                     </div>
-                    <div 
-                      className="w-full min-h-[120px] max-h-[200px] overflow-y-auto p-4 rounded-xl text-sm leading-relaxed"
-                      style={{
-                        background: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)',
-                        border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'}`,
-                        color: isDark ? '#d1d5db' : '#374151',
-                      }}
-                    >
-                      {prompt || <span style={{ color: isDark ? '#4b5563' : '#9ca3af' }}>填写变量后，点击生成查看结果</span>}
+                    <div className="tapnow-card tapnow-card-outline w-full min-h-[120px] max-h-[200px] overflow-y-auto p-4 text-sm leading-relaxed">
+                      {prompt || <span className="tapnow-text-muted">填写变量后，点击生成查看结果</span>}
                     </div>
                   </div>
                 )}
@@ -860,20 +760,13 @@ const LeftPanel: React.FC<LeftPanelProps> = ({
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
                 placeholder="描述想生成的画面..."
-                className="w-full h-[300px] p-4 rounded-xl resize-none text-sm leading-relaxed"
-                style={{
-                  background: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)',
-                  border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'}`,
-                  color: isDark ? '#fff' : '#0f172a',
-                }}
+                className="tapnow-textarea w-full h-[300px] p-4 rounded-xl resize-none text-sm leading-relaxed"
               />
             )}
             
             {/* 底部提示 */}
             <div className="flex items-center justify-between mt-3">
-              <p className="text-[10px]" style={{ color: isDark ? '#6b7280' : '#9ca3af' }}>
-                按 Esc 或点击外部关闭
-              </p>
+              <p className="tapnow-text-xs tapnow-text-muted">按 Esc 或点击外部关闭</p>
               <button
                 onClick={() => {
                   setIsPromptExpanded(false);
@@ -882,12 +775,7 @@ const LeftPanel: React.FC<LeftPanelProps> = ({
                     handleGenerateSmartPrompt();
                   }
                 }}
-                className="px-4 py-2 rounded-lg text-xs font-semibold transition-all hover:scale-105 active:scale-95"
-                style={{
-                  backgroundColor: activeBPTemplate ? '#eed16d' : '#3b82f6',
-                  color: activeBPTemplate ? '#1a1a2e' : '#fff',
-                  boxShadow: activeBPTemplate ? '0 10px 25px -5px rgba(238,209,109,0.25)' : '0 10px 25px -5px rgba(59,130,246,0.25)',
-                }}
+                className={`tapnow-btn ${activeBPTemplate ? 'tapnow-btn-warning' : 'tapnow-btn-primary'} tapnow-btn-sm`}
               >
                 {activeBPTemplate ? '完成并生成提示词' : '完成'}
               </button>
@@ -924,14 +812,11 @@ const LeftPanel: React.FC<LeftPanelProps> = ({
                 <div className="w-8 h-8 rounded-xl bg-blue-500/20 flex items-center justify-center ring-1 ring-blue-500/20">
                   <HelpCircle className="w-4 h-4 text-blue-400" />
                 </div>
-                <h3 className="text-base font-bold" style={{ color: isDark ? '#fff' : '#0f172a' }}>
-                  使用帮助
-                </h3>
+                <h3 className="tapnow-heading-2">使用帮助</h3>
               </div>
               <button
                 onClick={() => setIsHelpOpen(false)}
-                className="w-8 h-8 rounded-lg flex items-center justify-center transition-all hover:scale-105 hover:bg-gray-500/20"
-                style={{ color: isDark ? '#9ca3af' : '#6b7280' }}
+                className="tapnow-btn-icon"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -940,14 +825,11 @@ const LeftPanel: React.FC<LeftPanelProps> = ({
             {/* 帮助内容 */}
             <div className="space-y-4">
               {/* 桌面使用技巧 */}
-              <div 
-                className="p-4 rounded-xl"
-                style={{ background: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)' }}
-              >
-                <h4 className="text-sm font-semibold mb-3 flex items-center gap-2" style={{ color: isDark ? '#fff' : '#0f172a' }}>
+              <div className="tapnow-card tapnow-card-outline p-4">
+                <h4 className="tapnow-heading-4 mb-3 flex items-center gap-2">
                   <span>🖥️</span> 桌面使用技巧
                 </h4>
-                <ul className="space-y-2 text-[11px]" style={{ color: isDark ? '#9ca3af' : '#6b7280' }}>
+                <ul className="space-y-2 tapnow-text-xs tapnow-text-muted">
                   <li className="flex items-start gap-2">
                     <span className="text-blue-400 font-mono bg-blue-500/10 px-1.5 py-0.5 rounded">空格</span>
                     <span>选中图片后按空格键快速预览大图</span>
@@ -968,14 +850,11 @@ const LeftPanel: React.FC<LeftPanelProps> = ({
               </div>
               
               {/* 叠放功能 */}
-              <div 
-                className="p-4 rounded-xl"
-                style={{ background: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)' }}
-              >
-                <h4 className="text-sm font-semibold mb-3 flex items-center gap-2" style={{ color: isDark ? '#fff' : '#0f172a' }}>
+              <div className="tapnow-card tapnow-card-outline p-4">
+                <h4 className="tapnow-heading-4 mb-3 flex items-center gap-2">
                   <span>📏</span> 叠放功能
                 </h4>
-                <ul className="space-y-2 text-[11px]" style={{ color: isDark ? '#9ca3af' : '#6b7280' }}>
+                <ul className="space-y-2 tapnow-text-xs tapnow-text-muted">
                   <li>• 将一张图片拖到另一张上方自动创建叠放</li>
                   <li>• 点击叠放可以展开查看所有图片</li>
                   <li>• 可以将图片从叠放中拖出来</li>
@@ -984,14 +863,11 @@ const LeftPanel: React.FC<LeftPanelProps> = ({
               </div>
               
               {/* 文件夹功能 */}
-              <div 
-                className="p-4 rounded-xl"
-                style={{ background: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)' }}
-              >
-                <h4 className="text-sm font-semibold mb-3 flex items-center gap-2" style={{ color: isDark ? '#fff' : '#0f172a' }}>
+              <div className="tapnow-card tapnow-card-outline p-4">
+                <h4 className="tapnow-heading-4 mb-3 flex items-center gap-2">
                   <span>📁</span> 文件夹功能
                 </h4>
-                <ul className="space-y-2 text-[11px]" style={{ color: isDark ? '#9ca3af' : '#6b7280' }}>
+                <ul className="space-y-2 tapnow-text-xs tapnow-text-muted">
                   <li>• 双击文件夹可以打开查看内容</li>
                   <li>• 可以将图片拖入文件夹</li>
                   <li>• 右键文件夹可重命名或删除</li>
@@ -1000,14 +876,11 @@ const LeftPanel: React.FC<LeftPanelProps> = ({
               </div>
               
               {/* 快捷操作 */}
-              <div 
-                className="p-4 rounded-xl"
-                style={{ background: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)' }}
-              >
-                <h4 className="text-sm font-semibold mb-3 flex items-center gap-2" style={{ color: isDark ? '#fff' : '#0f172a' }}>
+              <div className="tapnow-card tapnow-card-outline p-4">
+                <h4 className="tapnow-heading-4 mb-3 flex items-center gap-2">
                   <span>⚡</span> 快捷操作
                 </h4>
-                <ul className="space-y-2 text-[11px]" style={{ color: isDark ? '#9ca3af' : '#6b7280' }}>
+                <ul className="space-y-2 tapnow-text-xs tapnow-text-muted">
                   <li>• 双击图片可编辑标题</li>
                   <li>• 按住 Shift 点击可多选图片</li>
                   <li>• 框选可以批量选择图片</li>
@@ -1017,10 +890,8 @@ const LeftPanel: React.FC<LeftPanelProps> = ({
             </div>
             
             {/* 底部 */}
-            <div className="mt-4 pt-3 border-t" style={{ borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)' }}>
-              <p className="text-[10px] text-center" style={{ color: isDark ? '#4b5563' : '#9ca3af' }}>
-                按 Esc 或点击外部关闭
-              </p>
+            <div className="mt-4 pt-3 border-t tapnow-border-muted">
+              <p className="tapnow-text-xs text-center tapnow-text-muted">按 Esc 或点击外部关闭</p>
             </div>
           </div>
         </div>
@@ -1235,7 +1106,7 @@ const RightPanel: React.FC<RightPanelProps> = ({
   const renderIdeaItem = (idea: CreativeIdea, showFavorite = true, showDelete = true, showClearRecent = false) => (
     <div
       key={idea.id}
-      className="group liquid-card p-2 hover:border-blue-500/30 transition-all cursor-pointer"
+      className="group tapnow-card tapnow-card-outline p-2 hover:border-blue-500/30 transition-all cursor-pointer"
       onClick={() => handleUseCreativeIdea(idea)}
     >
       <div className="flex items-center justify-between">
@@ -1245,15 +1116,12 @@ const RightPanel: React.FC<RightPanelProps> = ({
           ) : (
             <span className="text-sm flex-shrink-0">✨</span>
           )}
-          <span className="text-[11px] font-medium truncate" style={{ color: theme.colors.textPrimary }}>
+          <span className="tapnow-text-xs tapnow-font-medium truncate">
             {idea.title}
           </span>
           {/* BP标签 - #eed16d */}
           {idea.isBP && (
-            <span 
-              className="px-1 py-0.5 text-[8px] font-bold rounded flex-shrink-0"
-              style={{ backgroundColor: 'rgba(238,209,109,0.25)', color: '#eed16d' }}
-            >
+            <span className="tapnow-badge tapnow-badge-warning px-1 py-0.5 text-[8px] font-bold flex-shrink-0">
               BP
             </span>
           )}
@@ -1263,10 +1131,10 @@ const RightPanel: React.FC<RightPanelProps> = ({
           {showFavorite && onToggleFavorite && (
             <button
               onClick={(e) => { e.stopPropagation(); onToggleFavorite(idea.id); }}
-              className={`w-5 h-5 rounded flex items-center justify-center transition-all ${
+              className={`tapnow-btn-icon tapnow-btn-icon-xs ${
                 idea.isFavorite 
                   ? 'text-blue-400 hover:text-blue-300' 
-                  : 'text-gray-500 hover:text-blue-400 hover:bg-blue-500/10'
+                  : 'text-gray-500 hover:text-blue-400'
               }`}
               title={idea.isFavorite ? '取消收藏' : '收藏'}
             >
@@ -1275,7 +1143,7 @@ const RightPanel: React.FC<RightPanelProps> = ({
           )}
           <button
             onClick={(e) => { e.stopPropagation(); onEditIdea(idea); }}
-            className="w-5 h-5 rounded flex items-center justify-center text-gray-500 hover:text-blue-400 hover:bg-blue-500/10 transition-all"
+            className="tapnow-btn-icon tapnow-btn-icon-xs text-gray-500 hover:text-blue-400"
             title="编辑"
           >
             <EditIcon className="w-3 h-3" />
@@ -1283,7 +1151,7 @@ const RightPanel: React.FC<RightPanelProps> = ({
           {showDelete && (
             <button
               onClick={(e) => { e.stopPropagation(); onDeleteIdea(idea.id); }}
-              className="w-5 h-5 rounded flex items-center justify-center text-gray-500 hover:text-red-400 hover:bg-red-500/10 transition-all"
+              className="tapnow-btn-icon tapnow-btn-icon-xs text-gray-500 hover:text-red-400"
               title="删除创意"
             >
               <Trash2 className="w-3 h-3" />
@@ -1293,7 +1161,7 @@ const RightPanel: React.FC<RightPanelProps> = ({
           {showClearRecent && onClearRecentUsage && (
             <button
               onClick={(e) => { e.stopPropagation(); onClearRecentUsage(idea.id); }}
-              className="w-5 h-5 rounded flex items-center justify-center text-gray-500 hover:text-orange-400 hover:bg-orange-500/10 transition-all"
+              className="tapnow-btn-icon tapnow-btn-icon-xs text-gray-500 hover:text-orange-400"
               title="清除使用记录"
             >
               <Clock className="w-3 h-3" />
@@ -1328,34 +1196,26 @@ const RightPanel: React.FC<RightPanelProps> = ({
   };
   
   return (
-  <aside className="w-[220px] flex-shrink-0 flex flex-col h-full liquid-panel border-l z-20">
+  <aside className="w-[220px] flex-shrink-0 flex flex-col h-full tapnow-panel border-l z-20">
      {/* 标题栏 */}
-     <div className="liquid-panel-section flex items-center justify-between">
+     <div className="tapnow-panel-header px-4 py-3.5 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <div className="w-5 h-5 rounded bg-blue-500/15 flex items-center justify-center">
             <Star className="w-3 h-3 text-blue-400 fill-current" />
           </div>
-          <h2 className="text-[12px] font-semibold" style={{ color: theme.colors.textPrimary }}>收藏创意</h2>
+          <h2 className="tapnow-heading-3">收藏创意</h2>
         </div>
         <div className="flex items-center gap-1">
           <button
             onClick={() => setAddIdeaModalOpen(true)}
-            className="w-6 h-6 rounded-md flex items-center justify-center transition-all hover:scale-105 press-scale"
-            style={{ 
-              background: 'var(--glass-bg)',
-              color: theme.colors.textSecondary 
-            }}
+            className="tapnow-btn-icon tapnow-btn-icon-sm"
             title="新建创意"
           >
             <PlusCircleIcon className="w-3 h-3" />
           </button>
           <button
             onClick={() => setView('local-library')}
-            className="w-6 h-6 rounded-md flex items-center justify-center transition-all hover:scale-105 press-scale"
-            style={{ 
-              background: 'var(--glass-bg)',
-              color: theme.colors.textSecondary 
-            }}
+            className="tapnow-btn-icon tapnow-btn-icon-sm"
             title="全部创意库"
           >
             <Grid3x3 className="w-3 h-3" />
@@ -1369,7 +1229,7 @@ const RightPanel: React.FC<RightPanelProps> = ({
         {recentIdeas.length > 0 && (
           <div className="mb-4">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-[10px] font-medium" style={{ color: theme.colors.textMuted }}>最近使用</span>
+              <span className="tapnow-label">最近使用</span>
             </div>
             <div className="space-y-1.5">
               {recentIdeas.slice(0, 3).map(idea => renderIdeaItem(idea, true, false, true))}
@@ -1383,11 +1243,11 @@ const RightPanel: React.FC<RightPanelProps> = ({
             <div className="w-12 h-12 rounded-xl bg-blue-500/10 flex items-center justify-center mb-3">
               <Star className="w-6 h-6 text-blue-400 fill-current" />
             </div>
-            <p className="text-[11px] font-medium" style={{ color: theme.colors.textPrimary }}>还没有收藏</p>
-            <p className="text-[10px] mt-1" style={{ color: theme.colors.textMuted }}>在创意库中点击星标收藏</p>
+            <p className="tapnow-text-sm tapnow-font-semibold">还没有收藏</p>
+            <p className="tapnow-text-xs tapnow-text-muted mt-1">在创意库中点击星标收藏</p>
             <button
               onClick={() => setView('local-library')}
-              className="mt-4 px-4 py-2 liquid-btn text-[11px]"
+              className="mt-4 px-4 py-2 tapnow-btn tapnow-btn-primary tapnow-btn-sm"
             >
               <LibraryIcon className="w-3.5 h-3.5 mr-1.5" />
               浏览创意库
@@ -1396,7 +1256,7 @@ const RightPanel: React.FC<RightPanelProps> = ({
         ) : (
           <div>
             <div className="flex items-center justify-between mb-2">
-              <span className="text-[10px] font-medium" style={{ color: theme.colors.textMuted }}>收藏</span>
+              <span className="tapnow-label">收藏</span>
             </div>
             <div className="space-y-1.5">
               {favoriteIdeas.map(idea => renderIdeaItem(idea, false))}
@@ -1407,12 +1267,12 @@ const RightPanel: React.FC<RightPanelProps> = ({
      
      {/* 底部统计 */}
      {creativeIdeas.length > 0 && (
-       <div className="mx-3 mb-3 px-2.5 py-2 liquid-card">
-         <div className="flex items-center justify-between text-[10px]">
-           <span style={{ color: theme.colors.textMuted }}>共 {creativeIdeas.length} 个创意</span>
+       <div className="mx-3 mb-3 px-2.5 py-2 tapnow-card tapnow-card-outline">
+         <div className="flex items-center justify-between tapnow-text-xs">
+           <span className="tapnow-text-muted">共 {creativeIdeas.length} 个创意</span>
            <button
              onClick={() => setView('local-library')}
-             className="text-blue-400 hover:text-blue-300 transition-colors"
+             className="tapnow-text-primary hover:tapnow-text-primary/80 transition-colors"
            >
              管理全部 →
            </button>
@@ -1506,10 +1366,10 @@ const Canvas: React.FC<CanvasProps> = ({
       )}
       
       {/* 顶部切换标签 */}
-      <div className="absolute top-3 left-1/2 -translate-x-1/2 z-[60] liquid-tabs">
+      <div className="absolute top-3 left-1/2 -translate-x-1/2 z-[60] tapnow-tabs">
         <button
           onClick={() => setView('editor')}
-          className={`liquid-tab flex items-center gap-1 ${
+          className={`tapnow-tab flex items-center gap-1 ${
             view === 'editor' ? 'active' : ''
           }`}
         >
@@ -1518,21 +1378,21 @@ const Canvas: React.FC<CanvasProps> = ({
         </button>
         <button
           onClick={() => setView('local-library')}
-          className={`liquid-tab flex items-center gap-1 ${
+          className={`tapnow-tab flex items-center gap-1 ${
             view === 'local-library' ? 'active' : ''
           }`}
         >
           <Folder className="w-3 h-3" />
           本地创意
           {localCreativeIdeas.length > 0 && (
-            <span className="px-1 py-0.5 text-[8px] rounded bg-white/20 font-medium">
+            <span className="tapnow-badge tapnow-badge-primary px-1 py-0.5 text-[8px] font-medium">
               {localCreativeIdeas.length}
             </span>
           )}
         </button>
         <button
           onClick={() => setView('canvas')}
-          className={`liquid-tab flex items-center gap-1 ${
+          className={`tapnow-tab flex items-center gap-1 ${
             view === 'canvas' ? 'active' : ''
           }`}
         >
@@ -1643,10 +1503,10 @@ const Canvas: React.FC<CanvasProps> = ({
                           </div>
                         )}
                         <div>
-                          <h3 className="text-base font-semibold text-white">
+                          <h3 className="tapnow-heading-2 text-white">
                             {status === ApiStatus.Loading ? 'AI 正在创作中...' : status === ApiStatus.Success ? '作品已完成' : '生成遇到问题'}
                           </h3>
-                          <p className="text-xs text-blue-300/70">
+                          <p className="tapnow-text-xs text-blue-300/70">
                             {status === ApiStatus.Loading ? '请稍等，魔法正在发生' : status === ApiStatus.Success ? '点击图片查看大图' : '请稍后重试'}
                           </p>
                         </div>
@@ -1654,7 +1514,7 @@ const Canvas: React.FC<CanvasProps> = ({
                       <div className="flex items-center gap-1">
                         <button
                           onClick={() => setIsResultMinimized(true)}
-                          className="w-8 h-8 rounded-lg flex items-center justify-center text-blue-300 hover:text-white hover:bg-white/10 transition-all"
+                          className="tapnow-btn-icon tapnow-btn-icon-sm text-blue-300 hover:text-white hover:bg-white/10"
                           title="收起到按钮旁"
                         >
                           <ChevronDown className="w-4 h-4" />
@@ -1662,7 +1522,7 @@ const Canvas: React.FC<CanvasProps> = ({
                         {status !== ApiStatus.Loading && onDismissResult && (
                           <button
                             onClick={onDismissResult}
-                            className="w-8 h-8 rounded-lg flex items-center justify-center text-blue-300 hover:text-gray-300 hover:bg-gray-500/20 transition-all"
+                            className="tapnow-btn-icon tapnow-btn-icon-sm text-blue-300 hover:text-gray-300 hover:bg-gray-500/20"
                             title="关闭"
                           >
                             <X className="w-4 h-4" />
@@ -1812,6 +1672,18 @@ const App: React.FC = () => {
   const [isImporting, setIsImporting] = useState(false); // 导入状态
   const [isImportingById, setIsImportingById] = useState(false); // 按ID导入状态
   const [backendStatus, setBackendStatus] = useState<'connected' | 'disconnected' | 'checking'>('checking'); // 后端连接状态
+  
+  // 登录状态
+  const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [currentUser, setCurrentUser] = useState<{ username: string; role: string } | null>(null);
+  
+  // 修改密码状态
+  const [isChangePasswordModalOpen, setIsChangePasswordModalOpen] = useState(false);
+  const [changePasswordError, setChangePasswordError] = useState<string | null>(null);
+  
+  // 获取 runtime mode 用于登出时切换和自动登录判断
+  const { switchMode, isCloud } = useRuntimeMode();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const importIdeasInputRef = useRef<HTMLInputElement>(null);
@@ -1865,6 +1737,223 @@ const App: React.FC = () => {
     }
   }, []);
   
+  // 登录处理函数
+  const handleLogin = useCallback(async (username: string, password: string, rememberMe: boolean) => {
+    try {
+      setLoginError(null);
+      const response = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ username, password }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || '登录失败');
+      }
+
+      // 保存token
+      localStorage.setItem('cloud_auth_token', data.data.token);
+      localStorage.setItem('cloud_refresh_token', data.data.refreshToken);
+      localStorage.setItem('cloud_server_url', window.location.origin);
+
+      // 保存记住登录设置
+      localStorage.setItem('cloud_remember_me', rememberMe ? 'true' : 'false');
+
+      // 设置云端模式配置
+      setCloudModeConfig({
+        enabled: true,
+        baseUrl: window.location.origin,
+        token: data.data.token,
+      });
+
+      // 设置当前用户
+      setCurrentUser({
+        username: data.data.user.username,
+        role: data.data.user.role,
+      });
+
+      // 切换到云端模式
+      await switchMode('cloud');
+
+      // 关闭登录弹窗
+      setIsLoginModalOpen(false);
+
+      console.log('[Login] 登录成功:', data.data.user.username);
+    } catch (error) {
+      console.error('[Login] 登录失败:', error);
+      setLoginError(error instanceof Error ? error.message : '登录失败');
+      throw error;
+    }
+  }, [switchMode]);
+  
+  // 登出处理函数
+  const handleLogout = useCallback(async () => {
+    try {
+      const token = localStorage.getItem('cloud_auth_token');
+      if (token) {
+        await fetch('/api/auth/logout', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${token}`,
+          },
+        });
+      }
+    } catch (error) {
+      console.error('[Logout] 登出请求失败:', error);
+    } finally {
+      // 清除本地存储
+      localStorage.removeItem('cloud_auth_token');
+      localStorage.removeItem('cloud_refresh_token');
+      localStorage.removeItem('cloud_server_url');
+      localStorage.removeItem('cloud_remember_me');
+
+      // 清除状态
+      setCurrentUser(null);
+      setCloudModeConfig(null);
+      
+      // 切换到本地模式
+      switchMode('local');
+
+      console.log('[Logout] 已登出');
+    }
+  }, [switchMode]);
+
+  // 已登录状态修改密码
+  const handleChangePasswordWithOld = useCallback(async (oldPassword: string, newPassword: string) => {
+    try {
+      setChangePasswordError(null);
+      const token = localStorage.getItem('cloud_auth_token');
+
+      if (!token) {
+        throw new Error('请先登录');
+      }
+
+      const response = await fetch('/api/auth/change-password', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify({ oldPassword, newPassword }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || '修改密码失败');
+      }
+
+      // 修改成功，关闭弹窗
+      setIsChangePasswordModalOpen(false);
+
+      // 提示用户重新登录
+      alert('密码修改成功，请使用新密码重新登录');
+
+      // 执行登出
+      handleLogout();
+
+      console.log('[ChangePassword] 密码修改成功');
+    } catch (error) {
+      console.error('[ChangePassword] 修改密码失败:', error);
+      setChangePasswordError(error instanceof Error ? error.message : '修改密码失败');
+      throw error;
+    }
+  }, [handleLogout]);
+
+  // 未登录状态修改密码（通过用户名+邮箱验证）
+  const handleChangePasswordWithVerify = useCallback(async (username: string, email: string, newPassword: string) => {
+    try {
+      setChangePasswordError(null);
+
+      const response = await fetch('/api/auth/reset-password', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ username, email, newPassword }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || '修改密码失败');
+      }
+
+      // 修改成功，关闭弹窗
+      setIsChangePasswordModalOpen(false);
+
+      // 提示用户
+      alert('密码修改成功，请使用新密码登录');
+
+      console.log('[ChangePassword] 密码重置成功');
+    } catch (error) {
+      console.error('[ChangePassword] 密码重置失败:', error);
+      setChangePasswordError(error instanceof Error ? error.message : '密码重置失败');
+      throw error;
+    }
+  }, []);
+
+  // 检查登录状态（仅在勾选了"记住登录"时自动登录）
+  // 只在组件挂载时执行一次，不依赖 isCloud 避免切换模式时重复触发
+  useEffect(() => {
+    const checkAuthStatus = async () => {
+      const token = localStorage.getItem('cloud_auth_token');
+      const rememberMe = localStorage.getItem('cloud_remember_me') === 'true';
+
+      // 如果没有token或未勾选记住登录，不自动登录
+      if (!token || !rememberMe) return;
+
+      try {
+        const response = await fetch('/api/auth/me', {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+          },
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          if (data.success) {
+            setCurrentUser({
+              username: data.data.username,
+              role: data.data.role,
+            });
+
+            // 自动切换到云端模式
+            setCloudModeConfig({
+              enabled: true,
+              baseUrl: localStorage.getItem('cloud_server_url') || window.location.origin,
+              token: token,
+            });
+
+            // 获取当前模式，只在不是云端模式时才切换
+            const currentMode = localStorage.getItem('flowcanvas-runtime-mode');
+            if (currentMode !== 'cloud') {
+              console.log('[Auth] 自动切换到云端模式');
+              await switchMode('cloud');
+            }
+
+            console.log('[Auth] 自动登录成功:', data.data.username);
+          }
+        } else {
+          // Token无效，清除
+          localStorage.removeItem('cloud_auth_token');
+          localStorage.removeItem('cloud_refresh_token');
+          localStorage.removeItem('cloud_remember_me');
+        }
+      } catch (error) {
+        console.error('[Auth] 检查登录状态失败:', error);
+      }
+    };
+
+    checkAuthStatus();
+    // 只在组件挂载时执行一次
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  
   // 后端健康检查 - 定时检测连接状态
   useEffect(() => {
     const checkBackendHealth = async () => {
@@ -1875,11 +1964,26 @@ const App: React.FC = () => {
         });
         if (response.ok) {
           setBackendStatus('connected');
+          
+          // 获取认证信息，初始化云端模式
+          const savedToken = localStorage.getItem('cloud_auth_token');
+          const savedBaseUrl = localStorage.getItem('cloud_server_url') || window.location.origin;
+          
+          if (savedToken) {
+            setCloudModeConfig({
+              enabled: true,
+              baseUrl: savedBaseUrl,
+              token: savedToken,
+            });
+            console.log('[Cloud Mode] 已初始化云端模式配置');
+          }
         } else {
           setBackendStatus('disconnected');
+          setCloudModeConfig(null);
         }
       } catch (e) {
         setBackendStatus('disconnected');
+        setCloudModeConfig(null);
       }
     };
     
@@ -3793,6 +3897,11 @@ const App: React.FC = () => {
             isThirdPartyApiEnabled={thirdPartyApiConfig.enabled}
             onClearTemplate={handleClearTemplate}
             backendStatus={backendStatus}
+            currentUser={currentUser}
+            onShowLogin={() => setIsLoginModalOpen(true)}
+            setLoginError={setLoginError}
+            onLogout={handleLogout}
+            onShowChangePassword={() => setIsChangePasswordModalOpen(true)}
           />
         </div>
       )}
@@ -3959,6 +4068,36 @@ const App: React.FC = () => {
       {previewImageUrl && (
         <ImagePreviewModal imageUrl={previewImageUrl} onClose={() => setPreviewImageUrl(null)} />
       )}
+      
+      {/* 登录弹窗 */}
+      <LoginModal
+        isOpen={isLoginModalOpen}
+        onClose={() => {
+          setIsLoginModalOpen(false);
+          setLoginError(null);
+        }}
+        onLogin={handleLogin}
+        error={loginError}
+        onShowChangePassword={() => {
+          setIsLoginModalOpen(false);
+          setIsChangePasswordModalOpen(true);
+          setChangePasswordError(null);
+        }}
+      />
+
+      {/* 修改密码弹窗 */}
+      <ChangePasswordModal
+        isOpen={isChangePasswordModalOpen}
+        onClose={() => {
+          setIsChangePasswordModalOpen(false);
+          setChangePasswordError(null);
+        }}
+        onChangePasswordWithOld={handleChangePasswordWithOld}
+        onChangePasswordWithVerify={handleChangePasswordWithVerify}
+        isLoggedIn={!!currentUser}
+        error={changePasswordError}
+      />
+      
       <AddCreativeIdeaModal
         isOpen={isAddIdeaModalOpen}
         onClose={() => { 
@@ -4021,9 +4160,11 @@ const App: React.FC = () => {
 const AppWithTheme: React.FC = () => {
   return (
     <ThemeProvider>
-      <RHTaskQueueProvider>
-        <App />
-      </RHTaskQueueProvider>
+      <DataServiceProvider>
+        <RHTaskQueueProvider>
+          <App />
+        </RHTaskQueueProvider>
+      </DataServiceProvider>
     </ThemeProvider>
   );
 };

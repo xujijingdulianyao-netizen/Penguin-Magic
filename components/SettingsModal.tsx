@@ -107,6 +107,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   
   // RunningHub 相关状态
   const [showRunningHubKey, setShowRunningHubKey] = useState(false);
+  
+  // 服务器地址配置
+  const [serverUrl, setServerUrl] = useState<string>('');
+  const [showServerConfig, setShowServerConfig] = useState(false);
 
   useEffect(() => {
     setLocalThirdPartyUrl(thirdPartyConfig.baseUrl || 'https://ai.t8star.cn');
@@ -157,6 +161,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           setStoragePath(result.currentPath);
           setIsCustomPath(result.isCustom);
         });
+      }
+      
+      // 获取服务器地址配置
+      const savedServerUrl = localStorage.getItem('flowcanvas_api_base_url') || '';
+      setServerUrl(savedServerUrl);
+      setShowServerConfig(!!savedServerUrl);
+      
+      // 通知 Electron 局域网服务器地址
+      if (isElectron && savedServerUrl) {
+        (window as any).electronAPI.setLanServerUrl(savedServerUrl);
       }
     }
   }, [isOpen]);
@@ -311,6 +325,34 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const handleOpenStoragePath = () => {
     if (!isElectron) return;
     (window as any).electronAPI.openStoragePath();
+  };
+
+  // 保存服务器地址
+  const handleSaveServerUrl = () => {
+    if (serverUrl.trim()) {
+      localStorage.setItem('flowcanvas_api_base_url', serverUrl.trim());
+      // 通知 Electron 更新服务器地址
+      if (isElectron) {
+        (window as any).electronAPI.setLanServerUrl(serverUrl.trim());
+      }
+      setSaveSuccessMessage('服务器地址已保存，重启后生效');
+    } else {
+      localStorage.removeItem('flowcanvas_api_base_url');
+      // 通知 Electron 清除服务器地址
+      if (isElectron) {
+        (window as any).electronAPI.setLanServerUrl(null);
+      }
+      setSaveSuccessMessage('已恢复默认服务器地址');
+    }
+    setTimeout(() => setSaveSuccessMessage(null), 3000);
+  };
+
+  // 清除服务器地址
+  const handleClearServerUrl = () => {
+    setServerUrl('');
+    localStorage.removeItem('flowcanvas_api_base_url');
+    setSaveSuccessMessage('已恢复默认服务器地址，重启后生效');
+    setTimeout(() => setSaveSuccessMessage(null), 3000);
   };
 
   return (
@@ -783,6 +825,72 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
               </div>
             )}
+            
+            {/* 服务器地址配置 */}
+            <div className="config-card">
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-3">
+                  <div className="option-icon" style={{ background: 'rgba(59, 130, 246, 0.15)' }}>
+                    <svg className="w-5 h-5" style={{ color: styles.primaryLight }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <rect x="2" y="2" width="20" height="8" rx="2" ry="2"></rect>
+                      <rect x="2" y="14" width="20" height="8" rx="2" ry="2"></rect>
+                      <line x1="6" y1="6" x2="6.01" y2="6"></line>
+                      <line x1="6" y1="18" x2="6.01" y2="18"></line>
+                    </svg>
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-medium" style={{ color: styles.textPrimary }}>服务器地址</h4>
+                    <p className="text-xs" style={{ color: styles.textSecondary }}>
+                      {showServerConfig ? '自定义服务器' : '使用本地服务'}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setShowServerConfig(!showServerConfig)}
+                  className="text-xs flex items-center gap-1 px-2 py-1 rounded hover:bg-white/5 transition-colors"
+                  style={{ color: styles.primaryLight }}
+                >
+                  {showServerConfig ? '收起' : '配置'}
+                </button>
+              </div>
+              
+              {showServerConfig && (
+                <>
+                  <input
+                    type="text"
+                    value={serverUrl}
+                    onChange={(e) => setServerUrl(e.target.value)}
+                    placeholder="http://192.168.1.100:3000"
+                    className="w-full text-xs px-3 py-2 rounded-lg mb-3"
+                    style={{ 
+                      background: styles.inputBg, 
+                      color: styles.textPrimary, 
+                      border: `1px solid ${styles.border}`,
+                      outline: 'none'
+                    }}
+                  />
+                  <p className="text-xs mb-3" style={{ color: styles.textMuted }}>
+                    输入局域网服务器地址，如：http://192.168.1.100:3000
+                  </p>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={handleSaveServerUrl}
+                      className="btn btn-primary flex-1 text-xs py-2"
+                    >
+                      保存
+                    </button>
+                    {serverUrl && (
+                      <button
+                        onClick={handleClearServerUrl}
+                        className="btn btn-secondary flex-1 text-xs py-2"
+                      >
+                        恢复默认
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
           </div>
         </div>
 

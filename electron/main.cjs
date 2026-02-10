@@ -1065,10 +1065,10 @@ function startBackendServer() {
     // 计算后端路径
     let backendPath;
     if (CONFIG.isDev) {
-      backendPath = path.join(__dirname, '../backend-nodejs/src/server.js');
+      backendPath = path.join(__dirname, '../backend-cloud/src/server.js');
     } else {
       // 打包后，asar 未打包的文件在 resources/app.asar.unpacked/ 目录
-      backendPath = path.join(process.resourcesPath, 'app.asar.unpacked', 'backend-nodejs', 'src', 'server.js');
+      backendPath = path.join(process.resourcesPath, 'app.asar.unpacked', 'backend-cloud', 'src', 'server.js');
     }
 
     console.log('resourcesPath:', process.resourcesPath);
@@ -1079,8 +1079,8 @@ function startBackendServer() {
     if (!fs.existsSync(backendPath)) {
       console.error('❌ 后端文件不存在:', backendPath);
       // 尝试其他可能的路径
-      const altPath1 = path.join(app.getAppPath(), 'backend-nodejs', 'src', 'server.js');
-      const altPath2 = path.join(process.resourcesPath, 'backend-nodejs', 'src', 'server.js');
+      const altPath1 = path.join(app.getAppPath(), 'backend-cloud', 'src', 'server.js');
+      const altPath2 = path.join(process.resourcesPath, 'backend-cloud', 'src', 'server.js');
       console.log('尝试替代路径1:', altPath1, fs.existsSync(altPath1));
       console.log('尝试替代路径2:', altPath2, fs.existsSync(altPath2));
       
@@ -1301,17 +1301,123 @@ ipcMain.handle('get-app-version', () => {
   return app.getVersion();
 });
 
-// 手动检查更新
+// 手动检查更新（支持局域网和互联网两种模式）
 ipcMain.handle('check-for-updates', async () => {
   if (CONFIG.isDev) {
     return { status: 'dev-mode' };
   }
+  
+  // 检查是否配置了局域网服务器
+  const serverUrl = getLanServerUrl();
+  if (serverUrl) {
+    // 使用局域网更新
+    return await checkLanUpdate(serverUrl);
+  }
+  
+  // 使用互联网更新（原有逻辑）
   try {
     const result = await autoUpdater.checkForUpdates();
     return { status: 'checking', version: result?.updateInfo?.version };
   } catch (err) {
     return { status: 'error', message: err.message };
   }
+});
+
+// 获取局域网服务器地址
+function getLanServerUrl() {
+  try {
+    // 从 localStorage 配置文件读取（通过渲染进程传递）
+    const configPath = path.join(app.getPath('userData'), 'Local Storage', 'leveldb');
+    // 简化处理：通过 IPC 从渲染进程获取
+    return global.lanServerUrl || null;
+  } catch (e) {
+    return null;
+  }
+}
+
+// 检查局域网更新
+async function checkLanUpdate(serverUrl) {
+  try {
+    const currentVersion = app.getVersion();
+    const checkUrl = `${serverUrl}/api/update/check/${currentVersion}`;
+    
+    console.log('[LAN Update] 检查更新:', checkUrl);
+    
+    const response = await fetch(checkUrl);
+    const result = await response.json();
+    
+    if (!result.success) {
+      return { status: 'error', message: result.error };
+    }
+    
+    const data = result.data;
+    
+    if (data.updateAvailable) {
+      return {
+        status: 'update-available',
+        version: data.latestVersion,
+        currentVersion: data.currentVersion,
+        releaseNotes: data.releaseNotes,
+        downloadUrl: `${serverUrl}${data.downloadUrl}`,
+        forceUpdate: data.forceUpdate
+      };
+    } else {
+      return { status: 'up-to-date', version: currentVersion };
+    }
+  } catch (err) {
+    console.error('[LAN Update] 检查更新失败:', err);
+    return { status: 'error', message: err.message };
+  }
+}
+
+// 下载并安装局域网更新
+ipcMain.handle('download-lan-update', async (event, downloadUrl) => {
+  try {
+    const tempDir = app.getPath('temp');
+    const installerPath = path.join(tempDir, 'FlowCanvas-update.exe');
+    
+    console.log('[LAN Update] 开始下载:', downloadUrl);
+    
+    // 下载文件
+    const response = await fetch(downloadUrl);
+    const buffer = await response.arrayBuffer();
+    fs.writeFileSync(installerPath, Buffer.from(buffer));
+    
+    console.log('[LAN Update] 下载完成:', installerPath);
+    
+    return { success: true, installerPath };
+  } catch (err) {
+    console.error('[LAN Update] 下载失败:', err);
+    return { success: false, error: err.message };
+  }
+});
+
+// 安装更新
+ipcMain.handle('install-update', async (event, installerPath) => {
+  try {
+    console.log('[LAN Update] 启动安装程序:', installerPath);
+    
+    // 启动安装程序
+    exec(`"${installerPath}" /S`, (error) => {
+      if (error) {
+        console.error('[LAN Update] 启动安装程序失败:', error);
+      } else {
+        // 退出当前应用
+        app.quit();
+      }
+    });
+    
+    return { success: true };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+});
+
+// 设置局域网服务器地址（从渲染进程调用）
+ipcMain.handle('set-lan-server-url', (event, url) => {
+  global.lanServerUrl = url;
+  console.log('[LAN Update] 设置服务器地址:', url);
+  return { success: true };
 });
 
 // ============ 存储路径相关 IPC ============
