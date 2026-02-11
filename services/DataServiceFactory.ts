@@ -77,12 +77,55 @@ export function getRuntimeMode(): RuntimeMode {
 }
 
 /**
+ * 检查是否为企业部署模式
+ * 企业模式下前端只连接远程后端，不启动本地服务
+ */
+function isEnterpriseMode(): boolean {
+  // 从 localStorage 读取企业模式配置
+  return localStorage.getItem('flowcanvas_enterprise_mode') === 'true';
+}
+
+/**
+ * 获取后端服务器地址
+ * 优先从 localStorage 读取，否则使用默认值
+ */
+function getBackendUrl(): string {
+  const savedUrl = localStorage.getItem('flowcanvas_backend_url');
+  if (savedUrl) {
+    return savedUrl;
+  }
+  // 默认使用相对路径或本地地址
+  return 'http://localhost:3000';
+}
+
+/**
  * 初始化运行模式
  * 从本地存储恢复或设置默认值
- * 未登录时强制使用本地模式
+ * 
+ * 企业部署模式：
+ * - 前端只使用云端模式连接远程后端
+ * - 不启动本地后端服务
+ * 
+ * 标准模式：
+ * - 未登录时强制使用本地模式
+ * - 已登录时从存储恢复模式
  */
 export function initializeRuntimeMode(): RuntimeMode {
-  // 检查是否有登录状态
+  // 检查是否为企业部署模式
+  if (isEnterpriseMode()) {
+    currentMode = RuntimeMode.CLOUD;
+    localStorage.setItem('flowcanvas-runtime-mode', currentMode);
+    console.log('[RuntimeMode] Enterprise mode: using cloud mode only');
+    console.log('[RuntimeMode] Backend URL:', getBackendUrl());
+    
+    // 初始化服务
+    const service = getDataService();
+    service.initialize().catch(console.error);
+    
+    return currentMode;
+  }
+
+  // 标准模式：检查是否有登录状态
   const hasAuthToken = localStorage.getItem('cloud_auth_token');
   const rememberMe = localStorage.getItem('cloud_remember_me') === 'true';
   
@@ -90,7 +133,7 @@ export function initializeRuntimeMode(): RuntimeMode {
   if (!hasAuthToken || !rememberMe) {
     currentMode = RuntimeMode.LOCAL;
     localStorage.setItem('flowcanvas-runtime-mode', currentMode);
-    console.log('[RuntimeMode] 未登录，强制使用本地模式');
+    console.log('[RuntimeMode] Not logged in, using local mode');
   } else {
     // 已登录，从本地存储恢复模式
     const savedMode = localStorage.getItem('flowcanvas-runtime-mode') as RuntimeMode;

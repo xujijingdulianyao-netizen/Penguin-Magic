@@ -1,23 +1,32 @@
 @echo off
-chcp 65001 >nul
 echo ==========================================
-echo   FlowCanvas 后端服务
+echo   FlowCanvas Backend Service
 echo ==========================================
 echo.
 
-:: 静默模式检查
+:: Silent mode check
 set "SILENT_MODE=0"
 if "%1"=="--silent" set "SILENT_MODE=1"
 
-:: 设置环境变量
+:: Set environment variables
 set NODE_ENV=production
 set PORT=3000
 set HOST=0.0.0.0
 
-:: 检查 Node.js 是否安装
-node --version >nul 2>&1
+:: Use bundled Node.js
+set NODE_PATH=%~dp0node.exe
+
+:: Check if bundled Node.js exists
+if not exist "%NODE_PATH%" (
+    echo [Error] Bundled Node.js not found at %NODE_PATH%
+    echo [Info] Trying system Node.js...
+    set NODE_PATH=node
+)
+
+:: Check Node.js version
+"%NODE_PATH%" --version >nul 2>&1
 if errorlevel 1 (
-    echo [错误] 未检测到 Node.js，请先安装 Node.js
+    echo [Error] Node.js not detected, please install Node.js
     if %SILENT_MODE%==1 (
         timeout /t 3 /nobreak >nul
         exit /b 1
@@ -26,19 +35,19 @@ if errorlevel 1 (
     exit /b 1
 )
 
-echo [信息] 正在启动后端服务...
-echo [信息] 服务地址: http://localhost:3000
-echo [信息] 管理后台: http://localhost:3000/admin
+echo [Info] Starting backend service...
+echo [Info] Service address: http://localhost:3000
+echo [Info] Admin panel: http://localhost:3000/admin
 echo.
 
-:: 启动服务
-node src/server.js
+:: Start service
+"%NODE_PATH%" src/server.js
 
-:: 如果服务异常退出
+:: If service exits unexpectedly
 echo.
-echo [错误] 服务已停止
+echo [Error] Service stopped
 
-:: 静默模式：不暂停
+:: Silent mode: don't pause
 if %SILENT_MODE%==1 (
     timeout /t 3 /nobreak >nul
     exit /b 0

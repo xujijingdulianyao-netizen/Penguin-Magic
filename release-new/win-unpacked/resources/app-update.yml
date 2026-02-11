@@ -1,0 +1,3 @@
+provider: generic
+url: http://your-update-server.com/updates/
+updaterCacheDirName: flowcanvas-updater

@@ -1,0 +1,86 @@
+directories:
+  output: release-new
+  buildResources: build
+appId: com.flowcanvas.app
+productName: FlowCanvas
+afterPack: ./scripts/afterPack.cjs
+publish:
+  provider: generic
+  url: http://your-update-server.com/updates/
+files:
+  - filter:
+      - dist/**/*
+      - electron/**/*
+      - backend-cloud/src/**/*
+      - backend-cloud/prisma/**/*
+      - backend-cloud/package.json
+      - package.json
+extraResources:
+  - from: resources/icon.png
+    to: icon.png
+  - from: resources/icon.ico
+    to: icon.ico
+  - from: backend-cloud/node_modules
+    to: app.asar.unpacked/backend-cloud/node_modules
+    filter:
+      - '**/*'
+  - from: backend-cloud/prisma
+    to: app.asar.unpacked/backend-cloud/prisma
+    filter:
+      - '**/*'
+  - from: backend-cloud/node.exe
+    to: app.asar.unpacked/backend-cloud/node.exe
+  - from: backend-cloud/nssm.exe
+    to: app.asar.unpacked/backend-cloud/nssm.exe
+  - from: backend-cloud/start-server.bat
+    to: app.asar.unpacked/backend-cloud/start-server.bat
+  - from: backend-cloud/.env
+    to: app.asar.unpacked/backend-cloud/.env
+asarUnpack:
+  - backend-cloud/**/*
+  - dist/**/*
+win:
+  target:
+    - nsis
+    - portable
+  icon: resources/icon.ico
+  signAndEditExecutable: false
+  requestedExecutionLevel: asInvoker
+  verifyUpdateCodeSignature: false
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: FlowCanvas
+  installerIcon: resources/icon.ico
+  uninstallerIcon: resources/icon.ico
+portable:
+  artifactName: ${productName}-${version}-portable.${ext}
+mac:
+  target:
+    - dmg
+    - zip
+  icon: resources/icon.icns
+  category: public.app-category.graphics-design
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+dmg:
+  sign: false
+  contents:
+    - x: 130
+      'y': 220
+    - x: 410
+      'y': 220
+      type: link
+      path: /Applications
+linux:
+  target:
+    - AppImage
+    - deb
+  icon: resources/icon.png
+  category: Graphics
+  maintainer: FlowCanvas Team
+electronVersion: 39.2.7

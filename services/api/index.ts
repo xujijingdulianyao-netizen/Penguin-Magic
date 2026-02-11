@@ -4,10 +4,12 @@
 // 从环境变量或配置文件获取后端地址
 const getApiBase = (): string => {
   // 优先从 localStorage 读取（员工可配置）
+  // 使用 flowcanvas_backend_url 与配置面板保持一致
   if (typeof window !== 'undefined') {
-    const customBaseUrl = localStorage.getItem('flowcanvas_api_base_url');
-    if (customBaseUrl) {
-      return customBaseUrl;
+    const savedUrl = localStorage.getItem('flowcanvas_backend_url');
+    if (savedUrl && savedUrl.trim() !== '') {
+      // 确保 URL 以 /api 结尾
+      return savedUrl.endsWith('/api') ? savedUrl : `${savedUrl}/api`;
     }
   }
   
@@ -16,8 +18,8 @@ const getApiBase = (): string => {
     return import.meta.env.VITE_API_BASE_URL;
   }
   
-  // 默认使用相对路径（同域部署）
-  return '/api';
+  // 默认使用本地后端地址
+  return 'http://localhost:3000/api';
 };
 
 // 后端API基础地址

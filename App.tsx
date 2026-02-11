@@ -1,5 +1,16 @@
 
 import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
+
+// 获取 API 基础 URL 的辅助函数
+const getApiBaseUrl = (): string => {
+  if (typeof window !== 'undefined') {
+    const savedUrl = localStorage.getItem('flowcanvas_backend_url');
+    if (savedUrl && savedUrl.trim() !== '') {
+      return savedUrl.endsWith('/api') ? savedUrl : `${savedUrl}/api`;
+    }
+  }
+  return 'http://localhost:3000/api';
+};
 import { ImageUploader } from './components/ImageUploader';
 import { normalizeImageUrl } from './utils/image';
 import { GeneratedImageDisplay } from './components/GeneratedImageDisplay';
@@ -27,6 +38,7 @@ import { HistoryDock } from './components/HistoryDock';
 import PebblingCanvas from './components/PebblingCanvas';
 import { LoginModal } from './components/LoginModal';
 import { ChangePasswordModal } from './components/ChangePasswordModal';
+import { BackendConfigModal } from './components/BackendConfigModal';
 
 
 interface LeftPanelProps {
@@ -1682,6 +1694,9 @@ const App: React.FC = () => {
   const [isChangePasswordModalOpen, setIsChangePasswordModalOpen] = useState(false);
   const [changePasswordError, setChangePasswordError] = useState<string | null>(null);
   
+  // 后端配置弹窗状态
+  const [isBackendConfigOpen, setIsBackendConfigOpen] = useState(false);
+  
   // 获取 runtime mode 用于登出时切换和自动登录判断
   const { switchMode, isCloud } = useRuntimeMode();
 
@@ -1694,7 +1709,7 @@ const App: React.FC = () => {
       setApiKey(savedApiKey);
       initializeAiClient(savedApiKey);
     }
-    
+
     // 加载贞贞API配置
     const savedThirdPartyConfig = localStorage.getItem('third_party_api_config');
     if (savedThirdPartyConfig) {
@@ -1727,13 +1742,23 @@ const App: React.FC = () => {
       setThirdPartyApiConfig(defaultConfig);
       setThirdPartyConfig(defaultConfig);
     }
-    
+
     // 本地版本：直接从本地加载数据
     loadDataFromLocal();
-    
+
     const savedAutoSave = localStorage.getItem('auto_save_enabled');
     if (savedAutoSave) {
         setAutoSave(JSON.parse(savedAutoSave));
+    }
+
+    // 检查是否需要显示后端配置弹窗（企业部署模式）
+    const savedBackendUrl = localStorage.getItem('flowcanvas_backend_url');
+    const isEnterpriseMode = localStorage.getItem('flowcanvas_enterprise_mode') === 'true';
+
+    // 如果未配置后端地址，或者是企业模式但未配置，显示配置弹窗
+    if (!savedBackendUrl || (isEnterpriseMode && !savedBackendUrl)) {
+      console.log('[App] Backend not configured, showing config modal');
+      setIsBackendConfigOpen(true);
     }
   }, []);
   
@@ -1958,7 +1983,8 @@ const App: React.FC = () => {
   useEffect(() => {
     const checkBackendHealth = async () => {
       try {
-        const response = await fetch('/api/status', { 
+        const apiBase = getApiBaseUrl();
+        const response = await fetch(`${apiBase}/status`, {
           method: 'GET',
           signal: AbortSignal.timeout(5000) // 5秒超时
         });
@@ -4082,6 +4108,17 @@ const App: React.FC = () => {
           setIsLoginModalOpen(false);
           setIsChangePasswordModalOpen(true);
           setChangePasswordError(null);
+        }}
+      />
+
+      {/* 后端配置弹窗 */}
+      <BackendConfigModal
+        isOpen={isBackendConfigOpen}
+        onClose={() => setIsBackendConfigOpen(false)}
+        onSave={(config) => {
+          console.log('[App] Backend config saved:', config);
+          // Reload page to apply new configuration
+          window.location.reload();
         }}
       />
 

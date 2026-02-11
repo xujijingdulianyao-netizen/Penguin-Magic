@@ -10,9 +10,12 @@ const CONFIG = {
   windowHeight: 800,
   minWidth: 1024,
   minHeight: 768,
-  backendPort: 8765,
+  backendPort: 3001,
   backendHost: '127.0.0.1',
-  isDev: !app.isPackaged
+  isDev: !app.isPackaged,
+  // Enterprise deployment mode: true = cloud mode only, false = auto-start local backend
+  // 默认 false，让员工可以选择使用本地后端或连接远程后端
+  enterpriseMode: false
 };
 
 let mainWindow = null;
@@ -922,8 +925,7 @@ function createSplashWindow() {
     </head>
     <body>
       <img class="logo" src="file:///${logoPath}" alt="Logo" onerror="this.outerHTML='🐧'" />
-      <div class="title">PenguinMagic</div>
-      <div class="subtitle">企鹅工坊</div>
+      <div class="title">FlowCanvas</div>
       <div class="loader"><div class="loader-bar"></div></div>
       <div class="status">正在启动服务...</div>
     </body>
@@ -1007,7 +1009,7 @@ function createWindow() {
     height: CONFIG.windowHeight,
     minWidth: CONFIG.minWidth,
     minHeight: CONFIG.minHeight,
-    title: 'PenguinMagic - 企鹅工坊',
+    title: 'FlowCanvas',
     icon: icon || undefined,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -1035,8 +1037,10 @@ function createWindow() {
     // 打开开发者工具
     mainWindow.webContents.openDevTools();
   } else {
-    // 生产环境：加载本地后端服务
-    mainWindow.loadURL(`http://${CONFIG.backendHost}:${CONFIG.backendPort}`);
+    // 生产环境：加载打包后的前端文件
+    const indexPath = path.join(__dirname, '../dist/index.html');
+    console.log('Loading production build from:', indexPath);
+    mainWindow.loadFile(indexPath);
   }
 
   // 窗口关闭事件
@@ -1191,8 +1195,8 @@ function createMenu() {
             const { dialog } = require('electron');
             dialog.showMessageBox(mainWindow, {
               type: 'info',
-              title: '关于 PenguinMagic',
-              message: 'PenguinMagic - 企鹅工坊',
+              title: 'About FlowCanvas',
+              message: 'FlowCanvas',
               detail: `版本: ${app.getVersion()}\n基于 Electron 和 React 构建的 AI 图像管理应用`,
               buttons: ['确定']
             });
@@ -1214,9 +1218,10 @@ function setupAutoUpdater() {
   }
 
   // 配置更新服务器
+  // TODO: 请修改为您的更新服务器地址
   autoUpdater.setFeedURL({
     provider: 'generic',
-    url: 'http://updates.pebbling.cn/'
+    url: 'http://your-update-server.com/updates/'
   });
 
   // 禁用自动下载，让用户选择
@@ -1576,52 +1581,60 @@ ipcMain.handle('open-storage-path', () => {
 
 // 应用启动
 app.whenReady().then(async () => {
-  console.log('🐧 PenguinMagic 启动中...');
-  console.log('用户数据目录:', app.getPath('userData'));
-  console.log('应用路径:', app.getAppPath());
-  console.log('开发模式:', CONFIG.isDev);
+  console.log('🎨 FlowCanvas starting...');
+  console.log('User data directory:', app.getPath('userData'));
+  console.log('App path:', app.getAppPath());
+  console.log('Dev mode:', CONFIG.isDev);
+  console.log('Enterprise mode:', CONFIG.enterpriseMode);
 
-  // 创建菜单（仅在开发环境）
+  // Create menu (dev only)
   if (CONFIG.isDev) {
     createMenu();
   } else {
-    // 生产环境：隐藏菜单栏
+    // Production: hide menu bar
     Menu.setApplicationMenu(null);
   }
 
-  // 生产环境：先显示启动画面
+  // Production: show splash screen
   if (!CONFIG.isDev) {
     createSplashWindow();
     
-    try {
-      // 先检查并释放端口
-      await killProcessOnPort(CONFIG.backendPort);
-      await startBackendServer();
-    } catch (err) {
-      console.error('❌ 后端服务启动失败:', err);
-      closeSplashWindow();
-      const { dialog } = require('electron');
-      dialog.showErrorBox('启动失败', `后端服务启动失败: ${err.message}`);
-      app.quit();
-      return;
+    // Enterprise mode: skip local backend, connect to remote
+    if (!CONFIG.enterpriseMode) {
+      try {
+        // Check and release port
+        await killProcessOnPort(CONFIG.backendPort);
+        await startBackendServer();
+      } catch (err) {
+        console.error('❌ Backend service startup failed:', err);
+        closeSplashWindow();
+        const { dialog } = require('electron');
+        dialog.showErrorBox('Startup Failed', `Backend service startup failed: ${err.message}`);
+        app.quit();
+        return;
+      }
+    } else {
+      console.log('✅ Enterprise mode: Skipping local backend startup');
+      // Wait a moment for splash screen
+      await new Promise(resolve => setTimeout(resolve, 1500));
     }
   }
 
-  // 创建主窗口
+  // Create main window
   createWindow();
   
-  // 关闭启动画面
+  // Close splash screen
   closeSplashWindow();
 
-  // 设置自动更新（生产环境）
+  // Setup auto updater (production)
   setupAutoUpdater();
 
-  // 检查并显示更新后欢迎提示（生产环境）
+  // Check and show welcome (production)
   if (!CONFIG.isDev) {
     checkAndShowWelcome();
   }
 
-  // macOS 特定：点击 dock 图标时重新创建窗口
+  // macOS: recreate window when dock icon clicked
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
       createWindow();
@@ -1643,7 +1656,7 @@ app.on('before-quit', () => {
 
 // 应用退出
 app.on('quit', () => {
-  console.log('👋 PenguinMagic 已关闭');
+  console.log('👋 FlowCanvas closed');
 });
 
 // 全局异常处理

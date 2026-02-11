@@ -1,6 +1,6 @@
 /**
  * FlowCanvas 云端后端服务
- * 支持多API管理和团队协作
+ * 核心功能：API配置管理、API代理转发、员工使用监控
  */
 
 require('dotenv').config();
@@ -12,13 +12,8 @@ const { PrismaClient } = require('@prisma/client');
 
 // 导入路由
 const authRoutes = require('./routes/auth');
-const creativeRoutes = require('./routes/creative');
-const historyRoutes = require('./routes/history');
-const desktopRoutes = require('./routes/desktop');
-const aiRoutes = require('./routes/ai');
 const apiConfigRoutes = require('./routes/apiConfig');
-const fileRoutes = require('./routes/files');
-const settingsRoutes = require('./routes/settings');
+const proxyRoutes = require('./routes/proxy');
 
 // 导入中间件
 const errorHandler = require('./middleware/errorHandler');
@@ -41,12 +36,12 @@ global.prisma = prisma;
 
 // ============== 中间件配置 ==============
 
-// CORS配置
+// CORS配置 - 开发环境允许所有来源
 const corsOptions = {
-  origin: process.env.CORS_ORIGIN?.split(',') || ['http://localhost:5173', 'http://localhost:5176', 'http://localhost:3000'],
+  origin: true,
   credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'Accept', 'Origin', 'X-Requested-With'],
 };
 app.use(cors(corsOptions));
 
@@ -76,36 +71,24 @@ app.get('/api/health', (req, res) => {
   });
 });
 
+// 状态检查（用于前端健康检测）
+app.get('/api/status', (req, res) => {
+  res.json({
+    status: 'ok',
+    timestamp: new Date().toISOString(),
+    version: require('../package.json').version,
+    mode: 'cloud',
+  });
+});
+
 // 认证路由
 app.use('/api/auth', authRoutes);
 
-// 创意库路由
-app.use('/api/creative-ideas', creativeRoutes);
-
-// 历史记录路由
-app.use('/api/history', historyRoutes);
-
-// 桌面路由
-app.use('/api/desktop', desktopRoutes);
-
-// AI生成路由
-app.use('/api/ai', aiRoutes);
-
-// API配置路由
+// API配置路由（管理外部API密钥）
 app.use('/api/api-configs', apiConfigRoutes);
 
-// 认证路由
-app.use('/api/auth', authRoutes);
-
-// 文件路由
-app.use('/api/files', fileRoutes);
-
-// 设置路由
-app.use('/api/settings', settingsRoutes);
-
-// 软件更新路由
-const updateRoutes = require('./routes/update');
-app.use('/api/update', updateRoutes);
+// API代理路由（转发到外部AI API）
+app.use('/api/proxy', proxyRoutes);
 
 // ============== 错误处理 ==============
 
@@ -135,16 +118,19 @@ async function startServer() {
 
     // 初始化默认数据
     await initializeDefaultData();
+    console.log('✅ 系统设置初始化完成');
 
     // 启动服务器
-    app.listen(PORT, () => {
+    app.listen(PORT, '0.0.0.0', () => {
       console.log('='.repeat(60));
       console.log(`✅ 服务器运行在 http://localhost:${PORT}`);
       console.log('='.repeat(60));
       console.log('API 文档:');
       console.log(`  - 健康检查: GET http://localhost:${PORT}/api/health`);
       console.log(`  - 认证:     POST http://localhost:${PORT}/api/auth/login`);
-      console.log(`  - 创意库:   GET http://localhost:${PORT}/api/creative-ideas`);
+      console.log(`  - API配置:  GET http://localhost:${PORT}/api/api-configs`);
+      console.log(`  - 代理生成: POST http://localhost:${PORT}/api/proxy/generate`);
+      console.log(`  - 使用统计: GET http://localhost:${PORT}/api/proxy/usage`);
       console.log('='.repeat(60));
     });
   } catch (error) {
@@ -153,6 +139,9 @@ async function startServer() {
     process.exit(1);
   }
 }
+
+// 启动服务器
+startServer();
 
 // 优雅关闭
 process.on('SIGTERM', async () => {
@@ -166,8 +155,3 @@ process.on('SIGINT', async () => {
   await prisma.$disconnect();
   process.exit(0);
 });
-
-// 启动
-startServer();
-
-module.exports = app;

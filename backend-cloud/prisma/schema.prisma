@@ -15,20 +15,16 @@ model User {
   id            String    @id @default(uuid())
   username      String    @unique
   email         String?   @unique
-  password      String                    // 哈希密码（用于验证）
+  password      String                    // 哈希密码
   plainPassword String?                   // 原始密码（用于后台显示）
-  role          String    @default("USER")  // ADMIN, USER, GUEST
+  role          String    @default("USER")  // ADMIN, USER
   avatar        String?
   
   // 配额管理
-  coins         Int       @default(100)     // 用户金币（代币）
   dailyLimit    Int       @default(50)      // 每日限制次数
   usedToday     Int       @default(0)      // 今日已使用次数
   lastResetDate DateTime?
   
-  creativeIdeas CreativeIdea[]
-  history       GenerationHistory[]
-  desktopItems  DesktopItem[]
   apiUsages     ApiUsage[]
   
   createdAt     DateTime  @default(now())
@@ -37,7 +33,7 @@ model User {
   @@map("users")
 }
 
-// API配置模型
+// API配置模型（管理外部AI API）
 model ApiConfig {
   id          String    @id @default(uuid())
   name        String
@@ -59,7 +55,7 @@ model ApiConfig {
   @@map("api_configs")
 }
 
-// API使用记录
+// API使用记录（监控员工使用情况）
 model ApiUsage {
   id          String    @id @default(uuid())
   userId      String
@@ -68,6 +64,7 @@ model ApiUsage {
   callCount   Int       @default(1)
   tokenCount  Int?
   cost        Float?
+  duration    Int?      // 请求耗时(ms)
   
   user        User      @relation(fields: [userId], references: [id])
   apiConfig   ApiConfig @relation(fields: [apiConfigId], references: [id])
@@ -75,105 +72,6 @@ model ApiUsage {
   createdAt   DateTime  @default(now())
   
   @@map("api_usages")
-}
-
-// 创意库模型
-model CreativeIdea {
-  id                String    @id @default(uuid())
-  userId            String
-  
-  title             String
-  prompt            String
-  imageUrl          String?
-  author            String?
-  category          String    @default("other")
-  
-  isSmart           Boolean   @default(false)
-  isSmartPlus       Boolean   @default(false)
-  isBP              Boolean   @default(false)
-  isRunningHub      Boolean   @default(false)
-  isFavorite        Boolean   @default(false)
-  isCloudIdea       Boolean   @default(true)
-  isWorkflow        Boolean   @default(false)
-  
-  smartPlusConfig   String?   // JSON
-  bpFields          String?   // JSON
-  runningHubConfig  String?   // JSON
-  workflowNodes     String?   // JSON
-  workflowConnections String? // JSON
-  workflowInputs    String?   // JSON
-  
-  suggestedAspectRatio String?
-  suggestedResolution  String?
-  
-  allowViewPrompt   Boolean   @default(true)
-  allowEditPrompt   Boolean   @default(true)
-  
-  order             Int       @default(0)
-  cost              Int       @default(0)
-  
-  user              User      @relation(fields: [userId], references: [id])
-  
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
-  
-  @@map("creative_ideas")
-}
-
-// 历史记录模型
-model GenerationHistory {
-  id                String    @id @default(uuid())
-  userId            String
-  
-  imageUrl          String
-  prompt            String
-  model             String
-  isThirdParty      Boolean   @default(false)
-  
-  inputImagePaths   String    @default("[]") // JSON array string
-  
-  creativeTemplateId String?
-  creativeTemplateType String?
-  bpInputs          String?   // JSON
-  smartPlusOverrides String?  // JSON
-  
-  coinsDeducted     Int       @default(0)
-  
-  user              User      @relation(fields: [userId], references: [id])
-  
-  createdAt         DateTime  @default(now())
-  
-  @@map("generation_history")
-}
-
-// 桌面项目模型
-model DesktopItem {
-  id          String    @id @default(uuid())
-  userId      String
-  
-  type        String    @default("IMAGE")  // IMAGE, FOLDER, CONTAINER, TEXT, LINK
-  name        String
-  content     String?
-  x           Float     @default(0)
-  y           Float     @default(0)
-  width       Float     @default(200)
-  height      Float     @default(200)
-  
-  isOpen      Boolean   @default(false)
-  parentId    String?
-  
-  backgroundColor String?
-  textColor   String?
-  fontSize    Int?
-  
-  sortOrder   Int       @default(0)
-  
-  user        User      @relation(fields: [userId], references: [id])
-  
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
-  
-  @@map("desktop_items")
 }
 
 // 系统设置模型

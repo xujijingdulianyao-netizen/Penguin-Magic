@@ -19,7 +19,7 @@ DefaultDirName=C:\FlowCanvas\Backend
 DisableProgramGroupPage=yes
 LicenseFile=..\..\LICENSE.txt
 OutputDir=..\..\release-new
-OutputBaseFilename=FlowCanvas-Backend-Setup
+OutputBaseFilename=FlowCanvas-Backend-Setup-v2
 SetupIconFile=..\..\resources\icon.ico
 Compression=lzma2/ultra64
 SolidCompression=yes
@@ -51,13 +51,13 @@ Name: "{autoprograms}\{#MyAppName} 管理后台"; Filename: "http://localhost:30
 
 [Run]
 ; 注意: 所有依赖已包含在安装程序中，无需运行 npm install
-; 注意: 数据库文件(dev.db)已包含在安装包中，无需初始化
-; 创建管理员账号（如果尚未创建）
-Filename: "{cmd}"; Parameters: "/c ""{app}\create-admin.bat --silent"""; Description: "创建管理员账号"; Flags: runhidden waituntilterminated
+; 注意: 数据库文�?dev.db)已包含在安装包中，无需初始�?
+; 创建管理员账号（如果尚未创建�?
+Filename: "{cmd}"; Parameters: "/c ""{app}\create-admin.bat --silent"""; Description: "创建管理员账�?; Flags: runhidden waituntilterminated
 ; 安装 Windows 服务（静默模式）
 Filename: "{app}\install-service.bat"; Parameters: "--silent"; Description: "安装 Windows 服务"; Flags: runhidden waituntilterminated; Tasks: installservice
-; 配置防火墙
-Filename: "{cmd}"; Parameters: "/c ""{app}\config-firewall.bat"""; Description: "配置防火墙"; Flags: runhidden; Tasks: createfirewall
+; 配置防火�?
+Filename: "{cmd}"; Parameters: "/c ""{app}\config-firewall.bat"""; Description: "配置防火�?; Flags: runhidden; Tasks: createfirewall
 ; 启动服务
 Filename: "{app}\start-server.bat"; Description: "立即启动服务"; Flags: nowait postinstall skipifsilent
 
@@ -71,11 +71,11 @@ var
 
 procedure InitializeWizard;
 begin
-  // 创建管理员密码设置页面
+  // 创建管理员密码设置页�?
   AdminPasswordPage := CreateInputQueryPage(wpSelectTasks,
-    '管理员账号设置', 
-    '请设置管理员账号的初始密码',
-    '管理员账号: admin');
+    '管理员账号设�?, 
+    '请设置管理员账号的初始密�?,
+    '管理员账�? admin');
   
   AdminPasswordPage.Add('密码:', True);
   AdminPasswordPage.Add('确认密码:', True);
@@ -91,7 +91,7 @@ begin
   begin
     if AdminPasswordPage.Values[0] = '' then
     begin
-      MsgBox('密码不能为空！', mbError, MB_OK);
+      MsgBox('密码不能为空�?, mbError, MB_OK);
       Result := False;
     end
     else if AdminPasswordPage.Values[0] <> AdminPasswordPage.Values[1] then
@@ -120,3 +120,4 @@ function InitializeSetup(): Boolean;
 begin
   Result := True;
 end;
+

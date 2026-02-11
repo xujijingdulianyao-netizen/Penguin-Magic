@@ -32,7 +32,24 @@ import {
 // ============================================
 // 配置
 // ============================================
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api';
+// 获取后端API基础地址
+// 优先从 localStorage 读取（员工可配置），其次从环境变量读取
+function getApiBaseUrl(): string {
+  // 从 localStorage 读取配置的后端地址
+  const savedUrl = localStorage.getItem('flowcanvas_backend_url');
+  if (savedUrl) {
+    // 确保 URL 以 /api 结尾
+    return savedUrl.endsWith('/api') ? savedUrl : `${savedUrl}/api`;
+  }
+  
+  // 从环境变量读取（打包时配置）
+  if (import.meta.env.VITE_API_BASE_URL) {
+    return import.meta.env.VITE_API_BASE_URL;
+  }
+  
+  // 默认使用本地地址
+  return 'http://localhost:3000/api';
+}
 
 // ============================================
 // HTTP请求工具
@@ -42,6 +59,7 @@ async function fetchApi<T>(
   options: RequestInit = {}
 ): Promise<T> {
   const token = localStorage.getItem('flowcanvas-token');
+  const API_BASE_URL = getApiBaseUrl();
 
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
     ...options,

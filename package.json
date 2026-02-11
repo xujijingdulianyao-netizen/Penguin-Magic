@@ -55,7 +55,7 @@
     "afterPack": "./scripts/afterPack.cjs",
     "publish": {
       "provider": "generic",
-      "url": "http://updates.flowcanvas.cn/"
+      "url": "http://your-update-server.com/updates/"
     },
     "directories": {
       "output": "release-new"
@@ -90,6 +90,22 @@
         "filter": [
           "**/*"
         ]
+      },
+      {
+        "from": "backend-cloud/node.exe",
+        "to": "app.asar.unpacked/backend-cloud/node.exe"
+      },
+      {
+        "from": "backend-cloud/nssm.exe",
+        "to": "app.asar.unpacked/backend-cloud/nssm.exe"
+      },
+      {
+        "from": "backend-cloud/start-server.bat",
+        "to": "app.asar.unpacked/backend-cloud/start-server.bat"
+      },
+      {
+        "from": "backend-cloud/.env",
+        "to": "app.asar.unpacked/backend-cloud/.env"
       }
     ],
     "asarUnpack": [
